@@ -1,3 +1,7 @@
+#include <chrono>
+#include <filesystem>
+#include <fstream>
+
 #include <string_view>
 #include "catch2/catch.hpp"
 #include "ai.hpp"
@@ -344,6 +348,64 @@ TEST_CASE("Scripted naval bytecode requires a newly compiled scenario cache", "[
 	CHECK(current.mod_path == mod_path);
 	CHECK(current.count == 7u);
 	CHECK(current.timestamp == uint64_t{ 11 });
+}
+
+TEST_CASE("Consolidated format rejects standalone caches and saves in the file loaders", "[tgc_format]") {
+	auto state = std::make_unique<sys::state>();
+	auto suffix = std::to_string(std::chrono::steady_clock::now().time_since_epoch().count());
+	auto fixture = std::filesystem::current_path() / ("alice-tgc-format-" + suffix + ".bin");
+	struct fixture_cleanup {
+		std::filesystem::path path;
+		~fixture_cleanup() {
+			std::error_code error;
+			std::filesystem::remove(path, error);
+		}
+	} cleanup{fixture};
+
+	// Resolve the loader's file name back into the test directory.
+	// These fixtures never replace any cached scenario or campaign save.
+	auto fixture_name = [&](simple_fs::directory const& directory) {
+		auto base = std::filesystem::path(simple_fs::get_full_name(directory));
+		auto name = fixture.lexically_relative(base);
+		REQUIRE_FALSE(name.empty());
+		return name.make_preferred().native();
+	};
+	auto write_fixture = [&](auto const& directory, auto const& name, std::vector<uint8_t> const& bytes) {
+		std::ofstream out(fixture, std::ios::binary | std::ios::trunc);
+		out.write(reinterpret_cast<char const*>(bytes.data()), std::streamsize(bytes.size()));
+		out.close();
+		REQUIRE(out.good());
+		auto file = simple_fs::open_file(directory, name);
+		REQUIRE(file.has_value());
+		REQUIRE(simple_fs::view_contents(*file).file_size == bytes.size());
+	};
+
+	auto scenarios = simple_fs::get_or_create_scenario_directory();
+	auto scenario_name = fixture_name(scenarios);
+	sys::scenario_header scenario;
+	std::vector<uint8_t> scenario_data(sys::sizeof_scenario_header(scenario) + 1);
+	for(auto version : {184u, 185u, 187u, 190u, 191u, 192u}) {
+		CAPTURE(version);
+		scenario.version = version;
+		sys::write_scenario_header(scenario_data.data(), scenario);
+		write_fixture(scenarios, scenario_name, scenario_data);
+		CHECK_FALSE(sys::try_read_scenario_file(*state, scenario_name));
+		CHECK_FALSE(sys::try_read_scenario_and_save_file(*state, scenario_name));
+		CHECK_FALSE(sys::try_read_scenario_as_save_file(*state, scenario_name));
+	}
+
+	auto saves = simple_fs::get_or_create_save_game_directory(state->mod_save_dir);
+	auto save_name = fixture_name(saves);
+	sys::save_header save;
+	std::vector<uint8_t> save_data(sys::sizeof_save_header(save) + 1);
+	for(auto version : {45u, 46u}) {
+		CAPTURE(version);
+		save.version = version;
+		sys::write_save_header(save_data.data(), save);
+		write_fixture(saves, save_name, save_data);
+		CHECK_FALSE(sys::try_read_save_file(*state, save_name, false));
+		CHECK_FALSE(sys::try_read_save_file(*state, save_name, true));
+	}
 }
 
 TEST_CASE_METHOD(scripted_navy_fixture, "An inland scripted fleet keeps its location without a sea route", "[scripted_navy]") {
