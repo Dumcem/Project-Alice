@@ -311,3 +311,147 @@ TEST_CASE_METHOD(naval_construction_fixture, "AI cannot exceed national ship lim
 	for(auto order : orders)
 		CHECK(order.get_type() == ship_type);
 }
+
+TEST_CASE_METHOD(naval_construction_fixture, "AI falls back when the preferred class begins the cycle at its cap", "[naval_ai_limit_composition]") {
+	auto home = add_port(owner, 2);
+	add_port(owner, 2);
+	add_port(owner, 2);
+	state->world.nation_set_capital(owner, home);
+	state->world.nation_set_naval_supply_points(owner, 100);
+	state->military_definitions.unit_base_definitions[ship_type].defence_or_hull = 10.f;
+	state->military_definitions.unit_base_definitions[other_type].defence_or_hull = 5.f;
+	for(auto i = 0; i < 3; ++i)
+		add_ship(owner, ship_type);
+
+	REQUIRE_FALSE(command::can_start_naval_unit_construction(*state, owner, home, ship_type));
+	int32_t expected_orders = 3;
+	SECTION("an alternative has slots available") {
+		REQUIRE(command::can_start_naval_unit_construction(*state, owner, home, other_type));
+	}
+	SECTION("all classes have reached their caps") {
+		for(auto i = 0; i < 3; ++i)
+			add_ship(owner, other_type);
+		REQUIRE_FALSE(command::can_start_naval_unit_construction(*state, owner, home, other_type));
+		expected_orders = 0;
+	}
+
+	ai::build_ships(*state);
+	auto queue = state->world.nation_get_province_naval_construction(owner);
+	CHECK(queue.end() - queue.begin() == expected_orders);
+	for(auto order : queue)
+		CHECK(order.get_type() == other_type);
+	CHECK(military::get_naval_construction_limit(*state, owner, ship_type).used == 3);
+	CHECK(military::get_naval_construction_limit(*state, owner, other_type).used == 3);
+}
+
+TEST_CASE_METHOD(naval_construction_fixture, "A mid-cycle cap preserves one class per category and charges accepted orders only", "[naval_ai_limit_composition]") {
+	auto home = add_port(owner, 2);
+	add_port(owner, 2);
+	add_port(owner, 2);
+	state->world.nation_set_capital(owner, home);
+
+	auto existing_transports = 2;
+	auto supply_per_transport = 10;
+	uint16_t total_supply = 150;
+	auto heavy_supply = 70;
+	auto per_port_limit = 1;
+	SECTION("transport supply target") {}
+	SECTION("minimum transport count") {
+		existing_transports = 8;
+		supply_per_transport = 1;
+		total_supply = 30;
+		heavy_supply = 12;
+		per_port_limit = 3;
+	}
+
+	auto& definitions = state->military_definitions.unit_base_definitions;
+	auto heavy_definition = definitions[ship_type];
+	heavy_definition.supply_consumption_score = heavy_supply;
+	heavy_definition.limit_per_port = -1;
+	auto heavy = definitions.emplace_back(heavy_definition);
+	state->world.nation_resize_active_unit(uint32_t(definitions.size()));
+	state->world.nation_resize_unit_stats(uint32_t(definitions.size()));
+
+	auto& preferred = definitions[ship_type];
+	preferred.type = military::unit_type::transport;
+	preferred.defence_or_hull = 10.f;
+	preferred.limit_per_port = per_port_limit;
+	preferred.supply_consumption_score = supply_per_transport;
+
+	auto& alternative = definitions[other_type];
+	alternative.type = military::unit_type::transport;
+	alternative.defence_or_hull = 5.f;
+	alternative.limit_per_port = -1;
+	alternative.supply_consumption_score = supply_per_transport;
+
+	state->world.nation_set_naval_supply_points(owner, total_supply);
+	for(auto i = 0; i < existing_transports; ++i)
+		add_ship(owner, ship_type);
+
+	auto count_orders = [&](dcon::unit_type_id type) {
+		int32_t count = 0;
+		for(auto order : state->world.nation_get_province_naval_construction(owner)) {
+			if(order.get_type() == type)
+				++count;
+		}
+		return count;
+	};
+
+	REQUIRE(command::can_start_naval_unit_construction(*state, owner, home, ship_type));
+	REQUIRE(command::can_start_naval_unit_construction(*state, owner, home, other_type));
+	ai::build_ships(*state);
+	CHECK(count_orders(ship_type) == 1);
+	CHECK(count_orders(other_type) == 0);
+	CHECK(count_orders(heavy) == 1);
+	CHECK(military::get_naval_construction_limit(*state, owner, ship_type).used == existing_transports + 1);
+	CHECK_FALSE(command::can_start_naval_unit_construction(*state, owner, home, ship_type));
+
+	ai::build_ships(*state);
+	CHECK(count_orders(ship_type) == 1);
+	CHECK(count_orders(other_type) == 0);
+	CHECK(count_orders(heavy) == 1);
+
+	state->world.nation_set_is_player_controlled(owner, true);
+	state->cheat_data.instant_navy = true;
+	economy::resolve_constructions(*state);
+	economy::resolve_constructions(*state);
+	state->world.nation_set_is_player_controlled(owner, false);
+	REQUIRE(count_orders(ship_type) == 0);
+	REQUIRE(count_orders(heavy) == 0);
+	REQUIRE(military::get_naval_construction_limit(*state, owner, ship_type).used == existing_transports + 1);
+
+	ai::build_ships(*state);
+	CHECK(count_orders(ship_type) == 0);
+	CHECK(count_orders(other_type) == 1);
+	CHECK(count_orders(heavy) == 0);
+}
+
+TEST_CASE_METHOD(naval_construction_fixture, "Global supply penalty and class construction caps are independent", "[naval_ai_limit_composition]") {
+	auto port = add_port(owner, 2);
+	state->world.nation_set_capital(owner, port);
+	auto& definitions = state->military_definitions.unit_base_definitions;
+	definitions[ship_type].type = military::unit_type::transport;
+	definitions[ship_type].defence_or_hull = 10.f;
+	definitions[ship_type].supply_consumption_score = 4;
+	definitions[ship_type].limit_per_port = 9;
+	definitions[other_type].type = military::unit_type::transport;
+	definitions[other_type].defence_or_hull = 5.f;
+	definitions[other_type].supply_consumption_score = 4;
+
+	for(auto i = 0; i < 9; ++i)
+		add_ship(owner, ship_type);
+	military::update_naval_supply_points(*state);
+	state->world.nation_set_naval_supply_points(owner, 30);
+
+	REQUIRE(state->world.nation_get_used_naval_supply_points(owner) == 36);
+	REQUIRE(military::get_over_naval_cap_penalty_modifier(*state, owner) == Approx(0.8f));
+	REQUIRE_FALSE(command::can_start_naval_unit_construction(*state, owner, port, ship_type));
+	REQUIRE(command::can_start_naval_unit_construction(*state, owner, port, other_type));
+
+	ai::build_ships(*state);
+	auto queue = state->world.nation_get_province_naval_construction(owner);
+	REQUIRE(queue.end() - queue.begin() == 1);
+	CHECK((*queue.begin()).get_type() == other_type);
+	CHECK(military::get_naval_construction_limit(*state, owner, ship_type).used == 9);
+	CHECK(military::get_naval_construction_limit(*state, owner, other_type).used == 1);
+}

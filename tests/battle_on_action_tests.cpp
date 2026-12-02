@@ -509,6 +509,76 @@ TEST_CASE_METHOD(battle_action_fixture, "Voluntary retreat snapshots the last un
 	CHECK(flag(other, "retreated"));
 }
 
+TEST_CASE_METHOD(battle_action_fixture, "Battle grants use the site controller and count against the port ceiling", "[battle_composition]") {
+	auto& world = state->world;
+	world.province_resize_building_level(economy::max_building_types);
+	// Keep the battle site owned by MEX and controlled by OTH. A separate
+	// owned port gives OTH one construction slot.
+	world.province_set_nation_from_province_ownership(capital, other);
+	world.province_set_nation_from_province_control(capital, other);
+	world.nation_set_capital(texas, {});
+	world.nation_set_capital(other, capital);
+	world.province_set_is_coast(capital, true);
+	world.province_set_port_to(capital, sea);
+	world.province_set_building_level(capital, uint8_t(economy::province_building_type::naval_base), 1);
+	auto& types = state->military_definitions.unit_base_definitions;
+	types.resize(2);
+	military::unit_definition def;
+	def.is_land = false;
+	def.type = military::unit_type::big_ship;
+	def.min_port_level = 1;
+	def.limit_per_port = 1;
+	auto cruiser = types.emplace_back(def);
+	context.map_of_unit_types.emplace("battle_cruiser", cruiser);
+	auto region = world.create_state_definition();
+	auto battle_state = world.create_state_instance();
+	world.state_instance_set_definition(battle_state, region);
+	world.force_create_state_ownership(battle_state, mexico);
+	world.force_create_abstract_state_membership(land, region);
+	world.province_set_state_membership(land, battle_state);
+	world.pop_set_province_from_pop_location(world.create_pop(), land);
+	parse("on_battle_won = { 1 = 560 }", R"(
+		country_event = { id = 560 is_triggered_only = yes
+			trigger = { tag = TEX any_pop = { state_scope = { has_factories = yes } } }
+			immediate = {
+				sub_unit = { type = battle_cruiser value = current }
+				sub_unit = { type = battle_cruiser value = THIS }
+				sub_unit = { type = battle_cruiser value = FROM }
+				sub_unit = { type = battle_cruiser value = 21 }
+			}
+			option = { name = launch owner = { sub_unit = { type = battle_cruiser value = THIS } } } }
+	)");
+	state->battle_selections.push_back({9, texas, land, true});
+	event::update_battle_events(*state);
+	REQUIRE(world.navy_size() == 0u);
+	REQUIRE(state->pending_n_event.empty());
+	auto factory = world.create_factory();
+	world.force_create_factory_location(factory, land);
+	auto contest = war(texas, other);
+	auto battle = land_battle(contest);
+	military::end_battle(*state, battle, military::battle_result::attacker_won);
+	REQUIRE(world.navy_size() == 0u);
+	event::update_battle_events(*state);
+	REQUIRE(world.navy_size() == 3u);
+	REQUIRE(world.ship_size() == 3u);
+	auto navy = dcon::navy_id{0};
+	CHECK(world.navy_get_location_from_navy_location(navy) == land);
+	CHECK(world.navy_get_controller_from_navy_control(navy) == other);
+	CHECK(world.navy_get_location_from_navy_location(dcon::navy_id{1}) == land);
+	CHECK(world.navy_get_controller_from_navy_control(dcon::navy_id{1}) == texas);
+	CHECK(world.navy_get_location_from_navy_location(dcon::navy_id{2}) == sea);
+	CHECK(world.navy_get_controller_from_navy_control(dcon::navy_id{2}) == texas);
+	REQUIRE(state->pending_n_event.size() == 1u);
+	event::take_option(*state, state->pending_n_event.front(), 0);
+	REQUIRE(world.navy_size() == 4u);
+	CHECK(world.navy_get_location_from_navy_location(dcon::navy_id{3}) == land);
+	CHECK(world.navy_get_controller_from_navy_control(dcon::navy_id{3}) == mexico);
+	auto limit = military::get_naval_construction_limit(*state, other, cruiser);
+	CHECK(limit.capacity == 1);
+	CHECK(limit.used == 1);
+	CHECK(limit.available_slots(1) == 0);
+}
+
 TEST_CASE_METHOD(battle_action_fixture, "A battle call cannot overwrite an ordinary event signature", "[battle_on_action]") {
 	parse("on_colony_to_state = { 1 = 570 } on_battle_won = { 1 = 571 }", R"(
 		country_event = { id = 570 is_triggered_only = yes

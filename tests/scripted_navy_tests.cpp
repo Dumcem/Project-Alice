@@ -331,7 +331,7 @@ TEST_CASE("Scripted naval bytecode requires a newly compiled scenario cache", "[
 	native_string mod_path = NATIVE("scripted naval fixture");
 	// The mod path in a real cache is followed by a compressed scenario section.
 	std::vector<uint8_t> file(sys::sizeof_scenario_header(header) + sys::sizeof_mod_path(mod_path) + sizeof(uint32_t));
-	for(auto obsolete_version : { 184u, 185u, 186u }) {
+	for(auto obsolete_version : { 184u, 185u, 186u, 187u, 188u, 189u, 190u, 191u, 192u }) {
 		header.version = obsolete_version;
 		sys::write_mod_path(sys::write_scenario_header(file.data(), header), mod_path);
 		auto obsolete = sys::extract_mod_information(file.data(), file.size());
