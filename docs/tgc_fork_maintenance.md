@@ -27,6 +27,15 @@ affects persisted data or compiled scripts. Publish the consolidated branch
 after validation and keep a stable reference to the latest validated build
 with its upstream revision, build configuration, test results and checksums.
 
+## Windows runtime packages
+
+Include the generated DataContainer-Lua bindings from `assets/lua/engine`
+for the same build as the executable. The launcher output directory can
+omit this subtree because CMake generates it in the source tree. Check the
+packaged binding inventory and hashes alongside the executable, libraries
+and other assets. Generate one scenario from the assembled package in an
+isolated run to check the launcher and Lua startup before qualifying it.
+
 ## Upstream contributions and follow-up
 
 For every local fix or improvement, assess whether it benefits Project Alice
