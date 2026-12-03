@@ -1,8 +1,10 @@
 # Maintaining the TGC fork of Project Alice
 
 The `tgc` branch is the Project Alice variant maintained for The Grand Combo
-(TGC). TGC qualifies and adopts preferred engine checkpoints through its own
-explicit compatibility decisions.
+(TGC). The qualified and adopted checkpoint of this branch is the supported
+Alice runtime for the TGC fork. The TGC compatibility policy also defines
+the independent requirements for contributions to the original mod.
+[TGC compatibility policy](https://github.com/Dumcem/The-Grand-Combo/blob/master/AGENTS.md#project-alice-compatibility-policy)
 
 ## Maintenance scope
 
