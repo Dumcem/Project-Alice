@@ -1,8 +1,18 @@
 # Maintaining the TGC fork of Project Alice
 
 The `tgc` branch is the Project Alice variant maintained for The Grand Combo
-(TGC). Its scope is the engine behavior TGC needs. TGC adopts supported engine
-baselines through its own explicit compatibility decision.
+(TGC). TGC qualifies and adopts preferred engine checkpoints through its own
+explicit compatibility decisions.
+
+## Maintenance scope
+
+Maintain the engine where it serves TGC. Prioritize restoring Victoria II
+features used by TGC, fixing engine defects with concrete effects on the
+mod, reducing mod workarounds, and making significant simulation
+improvements relevant to TGC. General engine maintenance falls outside
+this remit. Record incidental findings when useful and assess any further
+work against the fork's scope. Fixes developed for TGC can still be
+candidates for upstream contribution when they apply more widely.
 
 ## Branches and synchronization
 
@@ -44,8 +54,9 @@ recommendation and any reason to defer it. Obtain the project owner's explicit
 authorization before preparing or submitting a minimal, independently
 testable upstream patch.
 
-Review submitted PRs periodically and during checkpoint reviews. Track
-maintainer comments, change requests, CI results for the current PR head,
+Review submitted PRs and relevant upstream changes during normal work and
+at relevant checkpoints. This follow-up requires no scheduled automation.
+Track maintainer comments, change requests, CI results for the current PR head,
 review decisions, merges and alternative upstream implementations. Evaluate
 feedback on its technical merits. Apply pertinent, substantiated corrections
 to `tgc` and rerun the affected regressions.
