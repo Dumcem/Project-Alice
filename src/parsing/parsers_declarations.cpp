@@ -2601,8 +2601,8 @@ void oob_regiment::home(association_type, int32_t value, error_handler& err, int
 						return;
 					}
 				}
-				err.accumulated_warnings +=
-					"No fitting soldier pop in any owned province to form a regiment (" + err.file_name + " line " + std::to_string(line) + ")\n";
+				context.deferred_home = province_id;
+				context.deferred_home_line = line;
 			}
 			// try to find a pop in the same province. If that fails, try to find one in any owned province
 			else {
@@ -2625,8 +2625,8 @@ void oob_regiment::home(association_type, int32_t value, error_handler& err, int
 							return;
 						}
 					}
-					err.accumulated_warnings +=
-						"No fitting soldier pop in any owned province to form a regiment (" + err.file_name + " line " + std::to_string(line) + ")\n";
+					context.deferred_home = province_id;
+					context.deferred_home_line = line;
 				}
 				
 			}

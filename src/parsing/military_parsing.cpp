@@ -1,5 +1,5 @@
 #include "parsers_declarations.hpp"
-#include "military.hpp"
+#include "military_templates.hpp"
 
 namespace parsers {
 
@@ -206,9 +206,131 @@ void make_oob_regiment(token_generator& gen, error_handler& err, oob_file_army_c
 	parse_oob_regiment(gen, err, new_context);
 	// clean up regiments with invalid unit type
 	if(!bool(context.outer_context.state.world.regiment_get_type(id))) {
+		context.outer_context.map_of_rebel_regiment_homes.erase(id);
 		context.outer_context.state.world.delete_regiment(id);
+	} else if(new_context.deferred_home_line != 0 && !context.outer_context.state.world.regiment_get_pop_from_regiment_source(id)) {
+		context.outer_context.pending_national_oob_sources.emplace_back(id, rebel_regiment_parse_data{new_context.deferred_home, new_context.deferred_home_line, err.file_name});
 	}
 }
+
+namespace {
+struct historical_oob_source {
+	dcon::pop_id pop{};
+	float size = 0.0f;
+	int32_t used = 0;
+	int32_t slots = 1;
+};
+
+historical_oob_source find_historical_oob_source(sys::state& state, dcon::nation_id nation, dcon::province_id home) {
+	auto& world = state.world;
+	historical_oob_source best;
+	// Compare load fractions exactly. On a tie, prefer the larger POP, then the
+	// first owned province in engine order, then the lower POP ID within that province.
+	auto consider_province = [&](dcon::province_id province) {
+		for(auto location : world.province_get_pop_location(province)) {
+			const auto pop = location.get_pop().id;
+			const auto size = world.pop_get_size(pop);
+			if(world.pop_get_poptype(pop) != state.culture_definitions.soldiers || !(size > 1.0f))
+				continue;
+
+			const auto regiments = world.pop_get_regiment_source(pop);
+			const auto construction = world.pop_get_province_land_construction(pop);
+			const auto used = int32_t((regiments.end() - regiments.begin()) + (construction.end() - construction.begin()));
+			const auto slots = int32_t(size / state.defines.pop_size_per_regiment + 1.0f);
+
+			const auto load = int64_t(used) * best.slots;
+			const auto best_load = int64_t(best.used) * slots;
+			const bool same_province = best.pop && world.pop_get_province_from_pop_location(best.pop) == province;
+			if(!best.pop || load < best_load || (load == best_load && (size > best.size ||
+						(size == best.size && same_province && pop.index() < best.pop.index())))) {
+				best = {pop, size, used, slots};
+			}
+		}
+	};
+
+	if(world.province_get_nation_from_province_ownership(home) == nation) {
+		consider_province(home);
+		if(best.pop)
+			return best;
+	}
+
+	for(auto ownership : world.nation_get_province_ownership(nation)) {
+		consider_province(ownership.get_province());
+	}
+	return best;
+}
+}
+
+void finalize_oob_regiments(error_handler& err, scenario_building_context& context) {
+	// apply regiments which are set to be under rebel control at start date. Does not create new rebel factions, but uses existing ones
+	for(auto reg_prov : context.map_of_rebel_regiment_homes) {
+		auto rebel_reg = reg_prov.first;
+		auto prov = reg_prov.second.home_prov;
+		auto reb_army = context.state.world.regiment_get_army_from_army_membership(rebel_reg);
+		auto reb_army_fac = context.state.world.army_get_controller_from_army_rebel_control(reb_army);
+
+		auto rebel_pop = military::find_available_soldier_parsing(context.state, prov, [&](sys::state& state, dcon::pop_id pop) {
+
+			auto reb_fac = state.world.pop_get_rebel_faction_from_pop_rebellion_membership(pop);
+			// if the army rebel faction is not set yet, or the pop rebel faction is the same as the army one, proceed and attempt to use this pop as pop source
+			return bool(reb_fac) && (!bool(reb_army_fac) || reb_fac == reb_army_fac);
+		});
+		if(bool(rebel_pop)) {
+			context.state.world.force_create_regiment_source(rebel_reg, rebel_pop);
+			if(!bool(reb_army_fac)) {
+				auto pop_rebel_faction = context.state.world.pop_get_rebel_faction_from_pop_rebellion_membership(rebel_pop);
+				context.state.world.army_set_controller_from_army_rebel_control(reb_army, pop_rebel_faction);
+			}
+		}
+		// no rebel pop available
+		else {
+			context.state.world.delete_regiment(rebel_reg);
+			err.accumulated_warnings +=
+				"Not enough available pops in province are a member of a rebel faction to spawn a rebel brigade (" + reg_prov.second.file_name + " line " + std::to_string(reg_prov.second.line_num) + ")\n";
+		}
+
+	}
+
+	auto& state = context.state;
+	auto& world = state.world;
+	// Ordinary national and rebel assignments have already reserved their slots.
+	// Keep parse order among the remaining national regiments.
+	for(auto const& [regiment, origin] : context.pending_national_oob_sources) {
+		if(world.regiment_get_pop_from_regiment_source(regiment))
+			continue;
+
+		const auto army = world.regiment_get_army_from_army_membership(regiment);
+		const auto nation = world.army_get_controller_from_army_control(army);
+		const auto source = origin.home_prov && nation
+			? find_historical_oob_source(state, nation, origin.home_prov)
+			: historical_oob_source{};
+		const auto reference = " (" + origin.file_name + " line " + std::to_string(origin.line_num) + ")\n";
+		if(!source.pop) {
+			err.accumulated_warnings += "No fitting soldier pop in any owned province to form a regiment" + reference;
+			continue;
+		}
+
+		world.regiment_set_pop_from_regiment_source(regiment, source.pop);
+		const bool below_threshold = source.size < state.defines.pop_min_size_for_regiment;
+		const auto source_province = world.pop_get_province_from_pop_location(source.pop);
+		const bool foreign_home = world.province_get_nation_from_province_ownership(origin.home_prov) != nation;
+		err.accumulated_warnings += std::string(below_threshold ? "Historical OOB regiment assigned below the soldier POP threshold"
+			: source.used >= source.slots ? "Historical OOB regiment assigned above soldier POP capacity"
+			: "Historical OOB regiment assigned within ordinary capacity after parsing")
+			+ (source_province != origin.home_prov ? " via an owned province fallback" : "")
+			+ (foreign_home ? " from a foreign or unowned home" : "")
+			+ "; POP " + std::to_string(source.pop.index()) + " has " + std::to_string(source.used + 1)
+			+ " commitments, ordinary OOB capacity " + std::to_string(below_threshold ? 0 : source.slots) + reference;
+	}
+	context.pending_national_oob_sources.clear();
+
+	world.for_each_regiment([&](auto regiment) {
+		if(!world.regiment_get_pop_from_regiment_source(regiment)) {
+			world.delete_regiment(regiment);
+		}
+	});
+}
+
 void make_oob_ship(token_generator& gen, error_handler& err, oob_file_navy_context& context) {
 	auto id = context.outer_context.state.world.create_ship();
 	context.outer_context.state.world.ship_set_strength(id, 1.0f);

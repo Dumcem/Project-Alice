@@ -465,6 +465,7 @@ struct scenario_building_context {
 	tagged_vector<province_data, dcon::province_id> prov_id_to_original_id_map;
 	std::vector<dcon::province_id> original_id_to_prov_id_map;
 	ankerl::unordered_dense::map<dcon::regiment_id, rebel_regiment_parse_data, sys::regiment_hash> map_of_rebel_regiment_homes;
+	std::vector<std::pair<dcon::regiment_id, rebel_regiment_parse_data>> pending_national_oob_sources;
 
 
 	ankerl::unordered_dense::map<uint32_t, dcon::province_id> map_color_to_province_id;
@@ -2657,6 +2658,8 @@ struct oob_file_relation_context {
 struct oob_file_regiment_context {
 	scenario_building_context& outer_context;
 	dcon::regiment_id id;
+	dcon::province_id deferred_home{};
+	int deferred_home_line = 0;
 };
 struct oob_file_ship_context {
 	scenario_building_context& outer_context;
@@ -2753,6 +2756,7 @@ void make_oob_relationship(std::string_view tag, token_generator& gen, error_han
 void make_oob_army(token_generator& gen, error_handler& err, oob_file_context& context);
 void make_oob_navy(token_generator& gen, error_handler& err, oob_file_context& context);
 void make_oob_regiment(token_generator& gen, error_handler& err, oob_file_army_context& context);
+void finalize_oob_regiments(error_handler& err, scenario_building_context& context);
 void make_oob_ship(token_generator& gen, error_handler& err, oob_file_navy_context& context);
 
 struct production_type;
