@@ -73,6 +73,41 @@ of the #2367 review revision `c8e7acdb`. Its build and fixture evidence is
 recorded under [naval AI selection](#naval-ai-selection). The operational
 package continues to use `f126b642`, which provides the earlier selector.
 
+## Verified historical OOB candidate
+
+The Windows candidate is [`452ce45c7eded34af972192c5fc56a497e9e0da9`](https://github.com/Dumcem/Project-Alice/commit/452ce45c7eded34af972192c5fc56a497e9e0da9).
+It shares official base [`a3006d9e`](https://github.com/schombert/Project-Alice/commit/a3006d9e8d229dc52877a5dd76a6cfab230a745d)
+with the adopted engine. Its development base [`08638794`](https://github.com/Dumcem/Project-Alice/commit/086387940f450da9cf9638dc6694b821546031f0)
+already includes the [naval AI review revision `c8e7acdb`](https://github.com/Dumcem/Project-Alice/commit/c8e7acdb3001ad2f99a335b74b36624d381c6bb3)
+through `0deda14d`. The two OOB commits are documented under the engine
+contracts below. The candidate commit identifies the compiled tree. The
+operational checkpoint remains `f126b642`.
+
+MSVC 19.44.35228.0 and Ninja built Debug x64 and Windows Release SSE x64.
+Both configurations passed 67 selected Catch2 and CTest cases, including
+the preceding naval AI changes. The national replay passed 18,220
+assertions per configuration. Release SSE includes 713 files across the
+engine, incremental engine, launcher, libraries, assets and metadata,
+including 141 generated Lua bindings. The retained package is
+`OOB-06/candidate` in the project work area and the lab input copy is
+`transfer/oob06-dumcem-core/request/candidate`. Use `BUILD.json` and
+`SHA256SUMS.txt` to identify and verify the whole package.
+
+| File | SHA-256 |
+| --- | --- |
+| `SHA256SUMS.txt` | `2c38986c12564c25604f331cf7ab8b33de9ab092083a9e848c9030f9daeb3a47` |
+| `Alice.exe` | `25b00c433af48185878d63316e19b7ead00df7a4f9e23aadb5d9cb0d3f863874` |
+| `launch_alice.exe` | `b01074cb583293696d28efedc1256fb02c9e6802d5ff2b5baf33d68de6b4db1a` |
+
+The [TGC runtime matrix](https://github.com/Dumcem/The-Grand-Combo/blob/master/docs/deployment/runtime_lab_matrix.md#alice-dumcem)
+records Core deployment, scenario format 193, save format 47, serialized
+OOB census and initial-window loading for session `oob06-dumcem-core`.
+The candidate was generated only for Core. Timeline applicability rests on
+the equivalence of the relevant inputs and prior fixtures. Evidence covers
+serialized relationships and a responsive initial window. Post-load
+in-memory relationships, campaign behavior and military balance remain
+outside that qualification.
+
 ## Windows runtime packages
 
 Include the generated DataContainer-Lua bindings from `assets/lua/engine`
@@ -128,6 +163,64 @@ builds. TGC script contributions are tracked in the
 [TGC upstream register](https://github.com/Dumcem/The-Grand-Combo/blob/master/docs/upstream_delta_register.md).
 
 ## Engine contracts and regression evidence
+
+### Exhausted regiment source replacement
+
+OOB-03 fixes the damage update that previously tried to create a source
+relationship for a regiment that already had one. Deleting the exhausted
+POP could then leave the regiment without a source. Shared sources also
+made the outcome depend on when the first regiment reached the deletion.
+The [C++ fixtures](../tests/regiment_replacement_tests.cpp) reproduce
+existing and missing source relationships, shared depletion, limited
+replacement slots, and POP ID compaction.
+
+The damage update debits combat and attrition against the original POPs
+before resolving any source. It then processes affected regiments in
+descending ID order. Each replacement must meet ordinary eligibility and
+capacity and have more than one person. Replacing the DataContainer
+relationship updates the regiment and POP sides. Regiments without an
+eligible replacement are removed through the safe deletion path.
+Distinct depleted POPs are erased after source repair, in descending ID
+order to account for compaction. The common path is one linear regiment
+pass. With repair, there is another linear pass, the ordinary source search
+for each affected regiment, and a sort of the collected depletion entries
+before deduplication. The sort is O(d log d) with O(d) temporary storage
+for d depletion entries.
+
+Commit [`78a0346a8d6a92111c55727128a50c36fed2df4e`](https://github.com/Dumcem/Project-Alice/commit/78a0346a8d6a92111c55727128a50c36fed2df4e)
+includes ten focused cases with 89 assertions per configuration. The
+repair is an independent upstream candidate. Recheck the upstream damage
+path and run the focused regressions against the intended upstream base
+before preparing a contribution with separate authorization.
+
+### Historical order of battle preservation
+
+Mod authors set and balance initial armies. During OOB initialization the
+engine preserves ordinary and rebel sources first, then attempts to attach
+the remaining national regiments to real national soldier POPs with more
+than one person. An eligible POP in the owned home province takes
+precedence over a national fallback. The selection compares the ratio
+of commitments to base slots, then prefers a larger POP, existing engine
+province order and the lower POP ID in the same province.
+
+Only the OOB finalizer can attach regiments below the ordinary threshold or
+above capacity. It applies no additional demographic ceiling. Its
+diagnostics identify territorial fallback, assignments below threshold or
+above capacity, and current POP load versus ordinary capacity. A regiment
+without a valid source is still excluded. Existing recruitment, reinforcement
+and damage rules apply once the simulation begins. Small or heavily
+committed POPs can exhaust quickly and leave too few replacement slots.
+
+Commit [`452ce45c7eded34af972192c5fc56a497e9e0da9`](https://github.com/Dumcem/Project-Alice/commit/452ce45c7eded34af972192c5fc56a497e9e0da9)
+includes [C++ regressions](../tests/historical_oob_tests.cpp) for
+deterministic source selection, preserved assignments, recruitment for
+players and AI, damage, reinforcement and serialization. A 96-regiment
+fixture exercises round-trip integrity, depletion and competition for two
+ordinary replacement slots. The [verified candidate](#verified-historical-oob-candidate)
+also passed the national replay and Core scenario qualification.
+Discuss the initialization contract with upstream maintainers before
+preparing a separate contribution. Reassess it if the upstream contract
+changes or a regression affects POP links or ordinary recruitment.
 
 ### Naval construction limits
 
