@@ -1388,18 +1388,12 @@ bool can_pop_form_regiment(sys::state& state, dcon::pop_id pop, float divisor) {
 
 
 dcon::pop_id find_available_soldier_anywhere(sys::state& state, dcon::nation_id nation, dcon::unit_type_id type) {
-
-	const auto& unit_stats = state.military_definitions.unit_base_definitions[type];
-	if(unit_stats.primary_culture) {
-		return find_available_soldier_anywhere(state, nation, [&](sys::state& state, dcon::pop_id pop) {
-			return state.world.pop_get_poptype(pop) == state.culture_definitions.soldiers && state.world.pop_get_is_primary_or_accepted_culture(pop);
-		});
-	}
-	else {
-		return find_available_soldier_anywhere(state, nation, [&](sys::state& state, dcon::pop_id pop) {
-			return state.world.pop_get_poptype(pop) == state.culture_definitions.soldiers;
-		});
-	}
+	const bool requires_accepted_culture = state.military_definitions.unit_base_definitions[type].primary_culture;
+	return find_available_soldier_anywhere(state, nation, [&](sys::state& state, dcon::pop_id pop) {
+		// The damage update must never attach a regiment to a POP it is about to erase.
+		return state.world.pop_get_size(pop) > 1.0f && state.world.pop_get_poptype(pop) == state.culture_definitions.soldiers
+			&& (!requires_accepted_culture || state.world.pop_get_is_primary_or_accepted_culture(pop));
+	});
 }
 
 
@@ -7096,12 +7090,12 @@ void apply_monthly_attrition(sys::state& state) {
 }
 
 void apply_regiment_damage(sys::state& state) {
+	bool needs_source_repair = false;
 	for(uint32_t i = state.world.regiment_size(); i-- > 0;) {
 		dcon::regiment_id s{ dcon::regiment_id::value_base_t(i) };
 		if(state.world.regiment_is_valid(s)) {
 			auto& pending_combat_damage = state.world.regiment_get_pending_combat_damage(s);
 			auto& pending_attrition_damage = state.world.regiment_get_pending_attrition_damage(s);
-			auto& current_strength = state.world.regiment_get_strength(s);
 			auto backing_pop = state.world.regiment_get_pop_from_regiment_source(s);
 			auto in_nation = state.world.army_get_controller_from_army_control(state.world.regiment_get_army_from_army_membership(s));
 
@@ -7136,32 +7130,42 @@ void apply_regiment_damage(sys::state& state) {
 				}
 				state.world.regiment_set_pending_attrition_damage(s, 0.0f);
 			}
-			
-			auto psize = state.world.pop_get_size(backing_pop);
-			// Check if the regiment has no attached pop without having been deleted (from demotion, migration etc).
-			// The find soldier function cannot find a pop for an invalid nation id (rebel armies) so it will take care of that
-			if(!bool(backing_pop)) {
-				// try to find a new pop to replace the old. if not possible, then delete the regiment
-				auto new_pop = find_available_soldier_anywhere(state, in_nation, state.world.regiment_get_type(s));
-				if(bool(new_pop)) {
-					state.world.try_create_regiment_source(s, new_pop);
-				}
-				else {
-					military::delete_regiment_safe_wrapper(state, s);
-				}
-			}
-			else if(psize <= 1.0f) {
-				// try to find a new pop
-				auto new_pop = find_available_soldier_anywhere(state, in_nation, state.world.regiment_get_type(s));
-				if(bool(new_pop)) {
-					state.world.try_create_regiment_source(s, new_pop);
-				}
-				else {
-					military::delete_regiment_safe_wrapper(state, s);
-				}
-				state.world.delete_pop(backing_pop);
-			}
+
+			needs_source_repair = needs_source_repair || !backing_pop || state.world.pop_get_size(backing_pop) <= 1.0f;
 		}
+	}
+	if(!needs_source_repair)
+		return;
+
+	// Finish debiting the original sources before regiments compete for the remaining slots.
+	std::vector<dcon::pop_id> depleted_pops;
+	for(uint32_t i = state.world.regiment_size(); i-- > 0;) {
+		const auto regiment = dcon::regiment_id{dcon::regiment_id::value_base_t(i)};
+		if(!state.world.regiment_is_valid(regiment))
+			continue;
+
+		const auto backing_pop = state.world.regiment_get_pop_from_regiment_source(regiment);
+		if(backing_pop) {
+			if(!(state.world.pop_get_size(backing_pop) <= 1.0f))
+				continue;
+			depleted_pops.push_back(backing_pop);
+		}
+
+		const auto army = state.world.regiment_get_army_from_army_membership(regiment);
+		const auto nation = state.world.army_get_controller_from_army_control(army);
+		const auto replacement = find_available_soldier_anywhere(state, nation, state.world.regiment_get_type(regiment));
+		if(replacement) {
+			state.world.regiment_set_pop_from_regiment_source(regiment, replacement);
+		} else {
+			military::delete_regiment_safe_wrapper(state, regiment);
+		}
+	}
+
+	// Deleting a POP fills its slot with the last POP. Remove higher IDs first.
+	std::sort(depleted_pops.begin(), depleted_pops.end(), [](auto a, auto b) { return a.index() > b.index(); });
+	depleted_pops.erase(std::unique(depleted_pops.begin(), depleted_pops.end()), depleted_pops.end());
+	for(const auto pop : depleted_pops) {
+		state.world.delete_pop(pop);
 	}
 }
 void update_single_navy_outside_range(sys::state& state, dcon::navy_id navy, dcon::province_id navy_location)
