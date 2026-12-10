@@ -212,10 +212,6 @@ struct spending_cost {
 };
 
 spending_cost full_spending_cost(sys::state& state, dcon::nation_id n, float budget);
-// Sets army demand to be purchased to govt stockpiles.Will set the demand in states which is deemed the most likely to be able to satisfy the demand locally
-void populate_army_consumption(sys::state& state);
-// Sets navy demand to be purchased to govt stockpiles.Will set the demand in states which is deemed the most likely to be able to satisfy the demand locally
-void populate_navy_consumption(sys::state& state);
 
 // Returns factory types for which commodity is an output good
 std::vector<dcon::factory_type_id> commodity_get_factory_types_as_output(sys::state const& state, dcon::commodity_id output_good) {

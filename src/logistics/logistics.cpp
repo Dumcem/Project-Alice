@@ -1820,11 +1820,10 @@ void update_unit_commodity_satisfaction(sys::state& state, unit_type u) {
 			float supply_consumption_setting = static_cast<float>(nations::get_nation_military_consumption_setting_by_type<decltype(u), military::unit_consumption_type::supply>(state, nation)) / 100.0f;
 			float desired_supply_mult = supply_goods_cost_mod * supply_consumption_setting;
 
-			const economy::commodity_set& supply_goods_cost = military::unit_type_get_base_commodity_costs<military::unit_consumption_type::supply>(state, type);
 			float total_supply_goods_required = 0.0f;
 			float total_supply_goods_consumed = 0.0f;
 			// required_amount is what we need to get 100% supply satisfaction, desired amount is what we actually wish to consume decided by national consumption setting
-			supply_goods_cost.for_each_commodity([&](dcon::commodity_id com_id, float base_amount) {
+			military::for_each_unit_commodity_cost<military::unit_consumption_type::supply>(state, nation, type, [&](dcon::commodity_id com_id, float base_amount) {
 				auto sup_com_id = state.world.commodity_get_unit_supply_commodity(com_id);
 				float consume_weight = supply_goods_weights_buffer.get(sup_com_id); // Scale down the consumption if there are less than the desired amount of goods so everyone gets a fair share
 				assert(sup_com_id);
@@ -1885,6 +1884,9 @@ void update_unit_commodity_satisfaction(sys::state& state, unit_type u) {
 		}
 	}
 }
+template void update_unit_commodity_satisfaction(sys::state&, dcon::army_id);
+template void update_unit_commodity_satisfaction(sys::state&, dcon::navy_id);
+
 template<concepts::construction_type construction_type>
 void update_construction_commodity_satisfaction(sys::state& state, construction_type c) {
 	dcon::province_id location = economy::construction_get_location(state, c);

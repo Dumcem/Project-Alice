@@ -308,7 +308,7 @@ void unit_strength::on_update(sys::state& state) noexcept {
 		int64_t total = 0;
 		auto a = std::get<dcon::army_id>(u);
 		for(auto m : state.world.army_get_army_membership(a)) {
-			total += int64_t(floor(m.get_regiment().get_strength() * state.defines.pop_size_per_regiment));
+			total += int64_t(floor(military::regiment_troop_count(state, m.get_regiment())));
 		}
 		set_text(state, text::prettify(total));
 	} else if(std::holds_alternative<dcon::navy_id>(u)) {
@@ -1426,11 +1426,11 @@ class unit_selection_total_str_text : public simple_text_element_base {
 	void on_update(sys::state& state) noexcept override {
 		auto content = retrieve<T>(state, parent);
 
-		int32_t total_strength = 0;
+		int64_t total_strength = 0;
 		if constexpr(std::is_same_v<T, dcon::army_id>) {
 			state.world.army_for_each_army_membership_as_army(content, [&](dcon::army_membership_id nmid) {
 				auto regiment = dcon::fatten(state.world, state.world.army_membership_get_regiment(nmid));
-				total_strength += int32_t(regiment.get_strength() * state.defines.pop_size_per_regiment);
+				total_strength += int64_t(military::regiment_troop_count(state, regiment));
 			});
 		} else {
 			state.world.navy_for_each_navy_membership_as_navy(content, [&](dcon::navy_membership_id nmid) {
@@ -1763,13 +1763,13 @@ public:
 	void on_update(sys::state& state) noexcept override {
 		if(parent) {
 			uint16_t totalunits = 0;
-			uint32_t totalpops = 0;
+			int64_t totalpops = 0;
 
 			if(state.selected_army_group) {
 				auto group = fatten(state.world, state.selected_army_group);
 				for(auto regiment_membership : group.get_automated_army_group_membership_regiment()) {
 					auto fat = regiment_membership.get_regiment().get_regiment_from_automation();
-					auto strenght = fat.get_strength() * state.defines.pop_size_per_regiment;
+					auto strength = military::regiment_troop_count(state, fat);
 					unitstrength_text->set_visible(state, true);
 
 					dcon::unit_type_id utid = fat.get_type();
@@ -1777,17 +1777,17 @@ public:
 					if constexpr(N == 0) {
 						if(result == military::unit_type::infantry) {
 							totalunits++;
-							totalpops += uint32_t(strenght);
+							totalpops += int64_t(strength);
 						}
 					} else if constexpr(N == 1) {
 						if(result == military::unit_type::cavalry) {
 							totalunits++;
-							totalpops += uint32_t(strenght);
+							totalpops += int64_t(strength);
 						}
 					} else if constexpr(N == 2) {
 						if(result == military::unit_type::support || result == military::unit_type::special) {
 							totalunits++;
-							totalpops += uint32_t(strenght);
+							totalpops += int64_t(strength);
 						}
 					}
 				}
@@ -1897,24 +1897,24 @@ public:
 				unitstrength_text->set_visible(state, true);
 
 				uint16_t totalunits = 0;
-				uint32_t totalpops = 0;
+				int64_t totalpops = 0;
 				for(auto n : fat.get_army_membership()) {
 					dcon::unit_type_id utid = n.get_regiment().get_type();
 					auto result = utid ? state.military_definitions.unit_base_definitions[utid].type : military::unit_type::infantry;
 					if constexpr(N == 0) {
 						if(result == military::unit_type::infantry) {
 							totalunits++;
-							totalpops += uint32_t(state.world.regiment_get_strength(n.get_regiment().id) * state.defines.pop_size_per_regiment);
+							totalpops += int64_t(military::regiment_troop_count(state, n.get_regiment()));
 						}
 					} else if constexpr(N == 1) {
 						if(result == military::unit_type::cavalry) {
 							totalunits++;
-							totalpops += uint32_t(state.world.regiment_get_strength(n.get_regiment().id) * state.defines.pop_size_per_regiment);
+							totalpops += int64_t(military::regiment_troop_count(state, n.get_regiment()));
 						}
 					} else if constexpr(N == 2) {
 						if(result == military::unit_type::support || result == military::unit_type::special) {
 							totalunits++;
-							totalpops += uint32_t(state.world.regiment_get_strength(n.get_regiment().id) * state.defines.pop_size_per_regiment);
+							totalpops += int64_t(military::regiment_troop_count(state, n.get_regiment()));
 						}
 					}
 				}
@@ -3573,7 +3573,7 @@ public:
 			auto a = std::get<dcon::army_id>(foru);
 			float total = 0.0f;
 			for(auto r : state.world.army_get_army_membership(a)) {
-				total += r.get_regiment().get_strength() * state.defines.pop_size_per_regiment;
+				total += military::regiment_troop_count(state, r.get_regiment());
 			}
 			set_text(state, text::format_wholenum(int32_t(total)));
 		} else if(std::holds_alternative<dcon::navy_id>(foru)) {

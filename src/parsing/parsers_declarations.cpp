@@ -1,4 +1,6 @@
 #include <charconv>
+#include <cmath>
+#include <limits>
 #include "parsers_declarations.hpp"
 #include "system_state.hpp"
 #include "rebels.hpp"
@@ -451,34 +453,85 @@ void commodity_set::any_value(std::string_view name, association_type, float val
 	}
 }
 
+static void register_supply_commodity(sys::state& state, dcon::commodity_id id) {
+	auto com = fatten(state.world, id);
+	auto supply_build_com = com.get_unit_supply_and_build_commodity();
+	if(!supply_build_com) {
+		supply_build_com = fatten(state.world, state.world.create_unit_supply_and_build_commodity());
+		com.set_unit_supply_and_build_commodity(supply_build_com);
+		supply_build_com.set_base_commodity(com);
+	}
+	if(!com.get_unit_supply_commodity()) {
+		auto supply_com = fatten(state.world, state.world.create_unit_supply_commodity());
+		com.set_unit_supply_commodity(supply_com);
+		supply_com.set_base_commodity(com);
+		supply_com.set_supply_and_build_commodity(supply_build_com);
+		supply_build_com.set_supply_commodity(supply_com);
+	}
+}
+
 void military_supply_commodity_set::any_value(std::string_view name, association_type c, float value, error_handler& err, int32_t line,
 		scenario_building_context& context) {
+	if(auto found = context.map_of_commodity_names.find(std::string(name)); found != context.map_of_commodity_names.end()) {
+		register_supply_commodity(context.state, found->second);
+	}
+	commodity_set::any_value(name, c, value, err, line, context);
+}
 
-	auto found_commodity = context.map_of_commodity_names.find(std::string(name));
-	if(found_commodity != context.map_of_commodity_names.end()) {
-		auto com = fatten(context.state.world, found_commodity->second);
-		// Have we already added it?
-		auto supply_build_com_id = com.get_unit_supply_and_build_commodity();
-		if(!supply_build_com_id) {
-			supply_build_com_id = fatten(context.state.world, context.state.world.create_unit_supply_and_build_commodity());
-			com.set_unit_supply_and_build_commodity(supply_build_com_id);
-			supply_build_com_id.set_base_commodity(com);
-		}
-		// Have we already added it to the supply-only container?
-		if(!com.get_unit_supply_commodity()) {
-			auto supply_com_id = fatten(context.state.world, context.state.world.create_unit_supply_commodity());
-			com.set_unit_supply_commodity(supply_com_id);
-			supply_com_id.set_base_commodity(com);
-			supply_com_id.set_supply_and_build_commodity(supply_build_com_id);
-
-			// Add the union of supply and build commodities id to be able to retrieve it later
-			supply_build_com_id.set_supply_commodity(supply_com_id);
-		}
-		commodity_set::any_value(name, c, value, err, line, context);
-	} else {
-		err.accumulated_errors += "Unknown commodity " + std::string(name) + " in file " + err.file_name + " line " + std::to_string(line) + "\n";
+static void read_research_supply_cost(research_supply_commodity_set& result, std::string_view name,
+		association_type association, std::string_view quantity, error_handler& err, int32_t line, scenario_building_context& context) {
+	auto commodity = context.map_of_commodity_names.find(std::string(name));
+	if(quantity.starts_with('+') && !quantity.starts_with("+-")) {
+		quantity.remove_prefix(1);
+	}
+	float value = 0.0f;
+	auto end = quantity.data() + quantity.size();
+	auto parsed = std::from_chars(quantity.data(), end, value, std::chars_format::fixed);
+	// Victoria II represents upkeep amounts as signed 64-bit values with 15 fractional bits.
+	constexpr float source_limit = 0x1p48f;
+	if(commodity == context.map_of_commodity_names.end() || !commodity->second
+			|| association != association_type::eq_default || parsed.ec != std::errc{} || parsed.ptr != end || !std::isfinite(value)
+			|| value < -source_limit || value >= source_limit) {
+		err.accumulated_errors += "Invalid research supply cost for " + std::string(name) + " ("
+			+ err.file_name + " line " + std::to_string(line) + ")\n";
 		return;
 	}
+	if(value != 0.0f) {
+		result.entries.push_back({ value, commodity->second });
+	}
+}
+
+void research_supply_commodity_set::any_value(std::string_view name, association_type association, std::string_view value,
+		error_handler& err, int32_t line, tech_context& context) {
+	read_research_supply_cost(*this, name, association, value, err, line, context.outer_context);
+}
+
+void research_supply_commodity_set::any_value(std::string_view name, association_type association, std::string_view value,
+		error_handler& err, int32_t line, invention_context& context) {
+	read_research_supply_cost(*this, name, association, value, err, line, context.outer_context);
+}
+
+static sys::unit_modifier make_unit_modifier(unit_modifier_body const& body, dcon::unit_type_id type,
+		sys::state& state, error_handler& err) {
+	sys::unit_modifier result = body;
+	result.type = type;
+	auto& costs = state.military_definitions.research_supply_costs;
+	auto const& entries = body.supply_cost.entries;
+	if(entries.empty()) {
+		return result;
+	}
+	if(entries.size() > std::numeric_limits<uint32_t>::max() - costs.size()) {
+		err.fatal = true;
+		err.accumulated_errors += "Too many research supply costs in " + err.file_name + "\n";
+		return result;
+	}
+	result.supply_cost_start = uint32_t(costs.size());
+	result.supply_cost_count = uint32_t(entries.size());
+	for(auto const& entry : entries) {
+		register_supply_commodity(state, entry.type);
+		costs.push_back(entry);
+	}
+	return result;
 }
 
 
@@ -510,6 +563,45 @@ void military_build_commodity_set::any_value(std::string_view name, association_
 	} else {
 		err.accumulated_errors += "Unknown commodity " + std::string(name) + " in file " + err.file_name + " line " + std::to_string(line) + "\n";
 		return;
+	}
+}
+
+static std::optional<float> parse_unit_max_strength(association_type association, std::string_view value,
+		error_handler& err, int32_t line) {
+	if(value.starts_with('+') && !value.starts_with("+-")) {
+		value.remove_prefix(1);
+	}
+	double parsed = 0.0;
+	auto end = value.data() + value.size();
+	auto result = std::from_chars(value.data(), end, parsed, std::chars_format::fixed);
+	// The Victoria II source format uses a signed 32-bit quantity in thousandths.
+	if(association != association_type::eq_default || result.ec != std::errc{} || result.ptr != end
+			|| !std::isfinite(parsed) || parsed < -2147483.648 || parsed > 2147483.647) {
+		err.accumulated_errors += "Invalid max_strength in " + err.file_name + " line " + std::to_string(line) + "\n";
+		return std::nullopt;
+	}
+	return float(parsed);
+}
+
+void unit_definition::read_max_strength(association_type association, std::string_view value, error_handler& err, int32_t line,
+		scenario_building_context&) {
+	if(auto parsed = parse_unit_max_strength(association, value, err, line)) {
+		max_strength = *parsed;
+		has_max_strength = true;
+	}
+}
+
+void unit_modifier_body::read_max_strength(association_type association, std::string_view value, error_handler& err, int32_t line,
+		tech_context&) {
+	if(auto parsed = parse_unit_max_strength(association, value, err, line)) {
+		max_strength_delta = *parsed;
+	}
+}
+
+void unit_modifier_body::read_max_strength(association_type association, std::string_view value, error_handler& err, int32_t line,
+		invention_context&) {
+	if(auto parsed = parse_unit_max_strength(association, value, err, line)) {
+		max_strength_delta = *parsed;
 	}
 }
 
@@ -1721,8 +1813,7 @@ void technology_contents::any_group(std::string_view label, unit_modifier_body c
 		tech_context& context) {
 	if(auto it = context.outer_context.map_of_unit_types.find(std::string(label));
 			it != context.outer_context.map_of_unit_types.end()) {
-		sys::unit_modifier temp = value;
-		temp.type = it->second;
+		auto temp = make_unit_modifier(value, it->second, context.outer_context.state, err);
 		context.outer_context.state.world.technology_get_modified_units(context.id).push_back(temp);
 	} else {
 		err.accumulated_errors +=
@@ -1859,8 +1950,7 @@ void inv_effect::any_group(std::string_view label, unit_modifier_body const& val
 		invention_context& context) {
 	if(auto it = context.outer_context.map_of_unit_types.find(std::string(label));
 			it != context.outer_context.map_of_unit_types.end()) {
-		sys::unit_modifier temp = value;
-		temp.type = it->second;
+		auto temp = make_unit_modifier(value, it->second, context.outer_context.state, err);
 		context.outer_context.state.world.invention_get_modified_units(context.id).push_back(temp);
 	} else {
 		err.accumulated_errors +=

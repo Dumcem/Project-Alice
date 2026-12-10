@@ -192,8 +192,8 @@ inline uint8_t const* deserialize(uint8_t const* ptr_in, ankerl::unordered_dense
 
 // Reject standalone saves before decoding the consolidated scenario-dependent state.
 constexpr inline uint32_t save_file_version = 47;
-// Version 192 was used by the experimental naval-limit and AI composition.
-constexpr inline uint32_t scenario_file_version = 146 + save_file_version;
+// Version 195 includes maximum-strength definitions and modifiers in the scenario checksum.
+constexpr inline uint32_t scenario_file_version = 148 + save_file_version;
 
 struct scenario_header {
 	uint32_t version = scenario_file_version;

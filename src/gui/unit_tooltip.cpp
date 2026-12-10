@@ -1,5 +1,6 @@
 #include "system_state.hpp"
 #include "unit_tooltip.hpp"
+#include "military_templates.hpp"
 #include "ai.hpp"
 #include "map_tooltip.hpp"
 
@@ -54,16 +55,11 @@ void single_unit_tooltip(sys::state& state, text::columnar_layout& contents, dco
 	for(const auto memb : army.get_army_membership()) {
 		auto type = state.world.regiment_get_type(memb.get_regiment());
 		auto o_sc_mod = std::max(0.01f, state.world.nation_get_modifier_values(controller, sys::national_mod_offsets::supply_consumption) + 1.0f);
-		auto& supply_cost = state.military_definitions.unit_base_definitions[type].supply_cost;
-		for(uint32_t i = 0; i < economy::commodity_set::set_size; ++i) {
-			if(supply_cost.commodity_type[i]) {
-				float cost = state.world.commodity_get_cost(supply_cost.commodity_type[i]);
-				float amount = supply_cost.commodity_amounts[i] * state.world.nation_get_unit_stats(controller, type).supply_consumption * o_sc_mod;
-				total_cost += cost * amount;
-			} else {
-				break;
-			}
-		}
+		military::for_each_unit_commodity_cost<military::unit_consumption_type::supply>(state, controller, type, [&](dcon::commodity_id commodity, float quantity) {
+			float cost = state.world.commodity_get_cost(commodity);
+			float amount = quantity * state.world.nation_get_unit_stats(controller, type).supply_consumption * o_sc_mod;
+			total_cost += cost * amount;
+		});
 	}
 
 	text::substitution_map sub;
@@ -104,16 +100,11 @@ void single_unit_tooltip(sys::state& state, text::columnar_layout& contents, dco
 	for(const auto memb : navy.get_navy_membership()) {
 		auto type = state.world.ship_get_type(memb.get_ship());
 		auto o_sc_mod = std::max(0.01f, state.world.nation_get_modifier_values(controller, sys::national_mod_offsets::supply_consumption) + 1.0f);
-		auto& supply_cost = state.military_definitions.unit_base_definitions[type].supply_cost;
-		for(uint32_t i = 0; i < economy::commodity_set::set_size; ++i) {
-			if(supply_cost.commodity_type[i]) {
-				float cost = state.world.commodity_get_cost(supply_cost.commodity_type[i]);
-				float amount = supply_cost.commodity_amounts[i] * state.world.nation_get_unit_stats(controller, type).supply_consumption * o_sc_mod;
-				total_cost += cost * amount;
-			} else {
-				break;
-			}
-		}
+		military::for_each_unit_commodity_cost<military::unit_consumption_type::supply>(state, controller, type, [&](dcon::commodity_id commodity, float quantity) {
+			float cost = state.world.commodity_get_cost(commodity);
+			float amount = quantity * state.world.nation_get_unit_stats(controller, type).supply_consumption * o_sc_mod;
+			total_cost += cost * amount;
+		});
 	}
 
 	text::substitution_map sub;

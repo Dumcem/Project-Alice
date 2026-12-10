@@ -507,6 +507,228 @@ dcon::unit_type_id get_best_big_ship(sys::state& state, dcon::nation_id n, bool 
 	return curbest;
 }
 
+void rebuild_national_supply_costs(sys::state& state, dcon::nation_id nation) {
+	auto& military = state.military_definitions;
+	auto const& source = military.research_supply_costs;
+	if(source.empty()) {
+		return;
+	}
+	auto& national_costs = military.national_supply_costs;
+	if(national_costs.size() < state.world.nation_size()) {
+		national_costs.resize(state.world.nation_size());
+	}
+	auto& unit_costs = national_costs[nation.index()];
+	unit_costs.clear();
+
+	auto add = [](auto& basket, dcon::commodity_id commodity, float amount) {
+		auto it = std::find_if(basket.begin(), basket.end(), [commodity](auto const& entry) {
+			return entry.type == commodity;
+		});
+		if(it == basket.end()) {
+			basket.push_back({ amount, commodity });
+		} else {
+			it->amount += amount;
+		}
+	};
+	auto add_unit_costs = [&](dcon::unit_type_id type, sys::unit_modifier const& modifier) {
+		if(unit_costs.empty()) {
+			unit_costs.resize(military.unit_base_definitions.size());
+		}
+		auto& basket = unit_costs[type.index()];
+		if(basket.empty()) {
+			military.unit_base_definitions[type].supply_cost.for_each_commodity([&](auto commodity, float amount) {
+				add(basket, commodity, amount);
+			});
+		}
+		auto const end = size_t(modifier.supply_cost_start) + modifier.supply_cost_count;
+		for(size_t i = modifier.supply_cost_start; i < end; ++i) {
+			add(basket, source[i].type, source[i].amount);
+		}
+	};
+	auto apply = [&](sys::unit_modifier const& modifier) {
+		if(modifier.supply_cost_count == 0) {
+			return;
+		}
+		bool land = modifier.type == military.base_army_unit;
+		if(land || modifier.type == military.base_naval_unit) {
+			for(uint32_t i = 2; i < military.unit_base_definitions.size(); ++i) {
+				dcon::unit_type_id type{ dcon::unit_type_id::value_base_t(i) };
+				if(military.unit_base_definitions[type].is_land == land) {
+					add_unit_costs(type, modifier);
+				}
+			}
+		} else {
+			add_unit_costs(modifier.type, modifier);
+		}
+	};
+	state.world.for_each_technology([&](dcon::technology_id technology) {
+		if(state.world.nation_get_active_technologies(nation, technology)) {
+			for(auto const& modifier : state.world.technology_get_modified_units(technology)) {
+				apply(modifier);
+			}
+		}
+	});
+	state.world.for_each_invention([&](dcon::invention_id invention) {
+		if(state.world.nation_get_active_inventions(nation, invention)) {
+			for(auto const& modifier : state.world.invention_get_modified_units(invention)) {
+				apply(modifier);
+			}
+		}
+	});
+}
+
+void rebuild_national_supply_costs(sys::state& state) {
+	auto& military = state.military_definitions;
+	military.national_supply_costs.clear();
+	if(!military.research_supply_costs.empty()) {
+		state.world.for_each_nation([&](dcon::nation_id nation) {
+			rebuild_national_supply_costs(state, nation);
+		});
+	}
+}
+
+static float declared_unit_max_strength(const unit_definition& definition) {
+	return definition.has_max_strength ? definition.max_strength : (definition.is_land ? 3.0f : 100.0f);
+}
+
+float unit_max_strength(const sys::state& state, dcon::nation_id nation, dcon::unit_type_id type) {
+	auto const& military = state.military_definitions;
+	auto const& definitions = military.unit_base_definitions;
+	if(nation && size_t(nation.index()) < military.national_unit_max_strengths.size()) {
+		auto const& limits = military.national_unit_max_strengths[nation.index()];
+		if(type && size_t(type.index()) < limits.size()) {
+			return limits[type.index()];
+		}
+	}
+	return type && size_t(type.index()) < definitions.size()
+		? std::max(1.0f, declared_unit_max_strength(definitions[type])) : 1.0f;
+}
+
+float regiment_strength_scale(const sys::state& state, dcon::regiment_id regiment) {
+	auto type = state.world.regiment_get_type(regiment);
+	if(!type || size_t(type.index()) >= state.military_definitions.unit_base_definitions.size()) {
+		return 1.0f;
+	}
+	auto army = state.world.regiment_get_army_from_army_membership(regiment);
+	return unit_max_strength(state, unit_get_controller(state, army), type) / 3.0f;
+}
+
+float ship_strength_scale(const sys::state& state, dcon::ship_id ship) {
+	auto type = state.world.ship_get_type(ship);
+	if(!type || size_t(type.index()) >= state.military_definitions.unit_base_definitions.size()) {
+		return 1.0f;
+	}
+	auto navy = state.world.ship_get_navy_from_navy_membership(ship);
+	return unit_max_strength(state, unit_get_controller(state, navy), type) / 100.0f;
+}
+
+float regiment_troop_count(const sys::state& state, dcon::regiment_id regiment) {
+	return state.world.regiment_get_strength(regiment) * state.defines.pop_size_per_regiment
+		* regiment_strength_scale(state, regiment);
+}
+
+void rebase_regiment_strength(sys::state& state, dcon::regiment_id regiment, float old_maximum, float new_maximum) {
+	if(old_maximum != new_maximum) {
+		float ratio = old_maximum / new_maximum;
+		state.world.regiment_set_strength(regiment, std::min(state.world.regiment_get_strength(regiment) * ratio, 1.0f));
+		state.world.regiment_set_total_pending_reinforcement(regiment,
+			state.world.regiment_get_total_pending_reinforcement(regiment) * ratio);
+	}
+}
+
+static void rebuild_unit_max_strengths(sys::state& state, dcon::nation_id nation, bool rebase_units) {
+	auto& military = state.military_definitions;
+	auto const& definitions = military.unit_base_definitions;
+	auto& limits = military.national_unit_max_strengths;
+	std::vector<double> totals;
+	totals.reserve(definitions.size());
+	for(auto const& definition : definitions) {
+		totals.push_back(declared_unit_max_strength(definition));
+	}
+	auto apply = [&](sys::unit_modifier const& modifier) {
+		if(modifier.max_strength_delta == 0.0f) {
+			return;
+		}
+		bool land = modifier.type == military.base_army_unit;
+		if(land || modifier.type == military.base_naval_unit) {
+			for(uint32_t i = 2; i < definitions.size(); ++i) {
+				dcon::unit_type_id type{ dcon::unit_type_id::value_base_t(i) };
+				if(definitions[type].is_land == land) {
+					totals[i] += modifier.max_strength_delta;
+				}
+			}
+		} else {
+			totals[modifier.type.index()] += modifier.max_strength_delta;
+		}
+	};
+	state.world.for_each_technology([&](dcon::technology_id technology) {
+		if(state.world.nation_get_active_technologies(nation, technology)) {
+			for(auto const& modifier : state.world.technology_get_modified_units(technology)) {
+				apply(modifier);
+			}
+		}
+	});
+	state.world.for_each_invention([&](dcon::invention_id invention) {
+		if(state.world.nation_get_active_inventions(nation, invention)) {
+			for(auto const& modifier : state.world.invention_get_modified_units(invention)) {
+				apply(modifier);
+			}
+		}
+	});
+
+	auto& reported = military.reported_unit_max_strength_floor;
+	reported.resize(definitions.size());
+	std::vector<float> effective;
+	effective.reserve(totals.size());
+	for(size_t i = 0; i < totals.size(); ++i) {
+		if(totals[i] < 1.0 && !reported[i]) {
+			auto type = dcon::unit_type_id{ dcon::unit_type_id::value_base_t(i) };
+			auto name = definitions[type].name;
+			auto label = name ? text::produce_simple_string(state, name) : std::to_string(i);
+			state.push_log_message("max_strength below 1 for unit " + label + ", first seen in nation "
+				+ std::to_string(nation.index()) + ": " + std::to_string(totals[i]) + "; using 1");
+			reported[i] = true;
+		}
+		effective.push_back(float(std::max(totals[i], 1.0)));
+	}
+
+	if(rebase_units) {
+		for(auto control : state.world.nation_get_army_control(nation)) {
+			for(auto member : control.get_army().get_army_membership()) {
+				auto regiment = member.get_regiment();
+				auto type = regiment.get_type();
+				rebase_regiment_strength(state, regiment, unit_max_strength(state, nation, type), effective[type.index()]);
+			}
+		}
+		for(auto control : state.world.nation_get_navy_control(nation)) {
+			for(auto member : control.get_navy().get_navy_membership()) {
+				auto ship = member.get_ship();
+				auto type = ship.get_type();
+				auto old_maximum = unit_max_strength(state, nation, type);
+				auto new_maximum = effective[type.index()];
+				if(old_maximum != new_maximum) {
+					ship.set_strength(std::min(ship.get_strength() * (old_maximum / new_maximum), 1.0f));
+				}
+			}
+		}
+	}
+	limits.resize(state.world.nation_size());
+	limits[nation.index()] = std::move(effective);
+}
+
+void rebuild_unit_max_strengths(sys::state& state) {
+	state.military_definitions.national_unit_max_strengths.clear();
+	state.world.for_each_nation([&](dcon::nation_id nation) {
+		rebuild_unit_max_strengths(state, nation, false);
+	});
+}
+
+void refresh_unit_max_strengths(sys::state& state, dcon::nation_id nation) {
+	if(!state.military_definitions.national_unit_max_strengths.empty()) {
+		rebuild_unit_max_strengths(state, nation, true);
+	}
+}
+
 void reset_unit_stats(sys::state& state) {
 	for(uint32_t i = 0; i < state.military_definitions.unit_base_definitions.size(); ++i) {
 		dcon::unit_type_id uid = dcon::unit_type_id{ dcon::unit_type_id::value_base_t(i) };
@@ -6716,18 +6938,6 @@ inline constexpr float combat_modifier_table[] = { 0.0f, 0.02f, 0.04f, 0.06f, 0.
 		0.35f, 0.40f, 0.45f, 0.50f, 0.60f, 0.70f, 0.80f, 0.90f };
 
 
-template<regiment_dmg_source damage_source>
-void regiment_add_pending_damage_safe(sys::state& state, dcon::regiment_id reg, float value) {
-	float new_pending_dmg = std::min(state.world.regiment_get_strength(reg), value);
-	if constexpr(damage_source == regiment_dmg_source::combat) {
-		state.world.regiment_set_pending_combat_damage(reg, state.world.regiment_get_pending_combat_damage(reg) + new_pending_dmg);
-	}
-	else if constexpr(damage_source == regiment_dmg_source::attrition) {
-		state.world.regiment_set_pending_attrition_damage(reg, state.world.regiment_get_pending_attrition_damage(reg) + new_pending_dmg);
-	}
-}
-
-
 float reduce_regiment_strength_safe(sys::state& state, dcon::regiment_id reg, float value) {
 	float actual_str_reduction = std::min(state.world.regiment_get_strength(reg), value);
 	state.world.regiment_set_strength(reg, state.world.regiment_get_strength(reg) - actual_str_reduction);
@@ -6740,11 +6950,26 @@ float reduce_ship_strength_safe(sys::state& state, dcon::ship_id reg, float valu
 
 }
 
+float ship_take_combat_strength_damage(sys::state& state, dcon::ship_id ship, float damage) {
+	float scale = ship_strength_scale(state, ship);
+	return reduce_ship_strength_safe(state, ship, damage / scale) * scale;
+}
+
 template<regiment_dmg_source damage_source>
 float regiment_take_str_damage(sys::state& state, dcon::regiment_id reg, float value) {
-	regiment_add_pending_damage_safe<damage_source>(state, reg, value);
-	return reduce_regiment_strength_safe(state, reg, value);
+	float scale = regiment_strength_scale(state, reg);
+	float relative_damage = damage_source == regiment_dmg_source::combat ? value / scale : value;
+	float nominal_losses = reduce_regiment_strength_safe(state, reg, relative_damage) * scale;
+	if constexpr(damage_source == regiment_dmg_source::combat) {
+		state.world.regiment_get_pending_combat_damage(reg) += nominal_losses;
+	} else if constexpr(damage_source == regiment_dmg_source::attrition) {
+		state.world.regiment_get_pending_attrition_damage(reg) += nominal_losses;
+	}
+	return nominal_losses;
 }
+
+template float regiment_take_str_damage<regiment_dmg_source::combat>(sys::state&, dcon::regiment_id, float);
+template float regiment_take_str_damage<regiment_dmg_source::attrition>(sys::state&, dcon::regiment_id, float);
 
 float regiment_take_org_damage(sys::state& state, dcon::regiment_id reg, float value) {
 	float actual_org_reduction = std::min(state.world.regiment_get_org(reg), value);
@@ -6947,7 +7172,7 @@ float sum_army_weight(sys::state& state, const std::vector<dcon::army_id>& armie
 	for(auto ar : armies) {
 		if(!state.world.army_get_black_flag(ar) && !state.world.army_get_is_retreating(ar) && !bool(state.world.army_get_battle_from_army_battle_participation(ar))) {
 			for(auto rg : state.world.army_get_army_membership(ar)) {
-				total_army_weight += (state.defines.pop_size_per_regiment / 1000.0f) * rg.get_regiment().get_strength();
+				total_army_weight += (state.defines.pop_size_per_regiment / 1000.0f) * rg.get_regiment().get_strength() * regiment_strength_scale(state, rg.get_regiment());
 			}
 		}
 	}
@@ -6959,7 +7184,7 @@ float local_army_weight(sys::state& state, dcon::province_id prov) {
 	for(auto ar : state.world.province_get_army_location(prov)) {
 		if(ar.get_army().get_black_flag() == false && ar.get_army().get_is_retreating() == false) {
 			for(auto rg : ar.get_army().get_army_membership()) {
-				total_army_weight += (state.defines.pop_size_per_regiment / 1000.0f) * rg.get_regiment().get_strength();
+				total_army_weight += (state.defines.pop_size_per_regiment / 1000.0f) * rg.get_regiment().get_strength() * regiment_strength_scale(state, rg.get_regiment());
 			}
 		}
 	}
@@ -8517,7 +8742,7 @@ void ship_do_damage(sys::state& state, dcon::naval_battle_id battle, ship_in_bat
 
 	auto& torg = state.world.ship_get_org(target.ship);
 	state.world.ship_set_org(target.ship, std::max(0.0f, torg - org_damage));
-	military::reduce_ship_strength_safe(state, target.ship, str_damage);
+	military::ship_take_combat_strength_damage(state, target.ship, str_damage);
 
 
 	adjust_ship_experience(state, dmg_dealer_owner, damage_dealer.ship, str_damage * 5.f * state.defines.exp_gain_div * leader_exp_mod);
@@ -9911,7 +10136,6 @@ template<unit_consumption_type consume_type, concepts::military_unit unit_type, 
 void unit_get_last_required_goods_need(const sys::state& state, unit_type unit, F&& accumulator_func) {
 	unit_for_each_subunit(state, unit, [&](auto subunit) {
 		dcon::unit_type_id type = subunit_get_type(state, subunit);
-		const economy::commodity_set& base_cost = unit_type_get_base_commodity_costs<consume_type>(state, type);
 
 		float required_base_cost = [&]() -> float {
 			if constexpr(consume_type == unit_consumption_type::supply) {
@@ -9921,9 +10145,8 @@ void unit_get_last_required_goods_need(const sys::state& state, unit_type unit, 
 				return military::subunit_get_last_required_reinforcement_percent_base_cost(state, subunit);
 			}
 		}();
-		base_cost.for_each_valid_index([&](uint32_t idx) {
-			dcon::commodity_id com_id = base_cost.commodity_type[idx];
-			accumulator_func(com_id, base_cost.commodity_amounts[idx] * required_base_cost);
+		for_each_unit_commodity_cost<consume_type>(state, unit_get_controller(state, unit), type, [&](dcon::commodity_id com_id, float amount) {
+			accumulator_func(com_id, amount * required_base_cost);
 		});
 	});
 }
@@ -10298,7 +10521,7 @@ float calculate_battle_reinforcement(sys::state& state, dcon::land_battle_id b, 
 		bool battle_attacker = is_attacker_in_battle(state, army.get_army());
 		if((battle_attacker && attacker) || (!battle_attacker && !attacker)) {
 			for(auto reg : state.world.army_get_army_membership(army.get_army())) {
-				total += estimate_reinforcement<military::interval_estimation::monthly, supply_estimation::based_on_satisfaction, reinforcement_cap::capped_at_max_strength>(state, reg.get_regiment()) * state.defines.pop_size_per_regiment;
+				total += estimate_reinforcement<military::interval_estimation::monthly, supply_estimation::based_on_satisfaction, reinforcement_cap::capped_at_max_strength>(state, reg.get_regiment()) * state.defines.pop_size_per_regiment * regiment_strength_scale(state, reg.get_regiment());
 			}
 		}
 	}
@@ -11034,7 +11257,8 @@ void disband_regiment_w_pop_death(sys::state& state, dcon::regiment_id reg_id) {
 			auto mil = pop_demographics::get_militancy(state, base_pop) / state.defines.reduction_after_defeat;
 			pop_demographics::set_militancy(state, base_pop, mil);
 		}
-		demographics::reduce_pop_size_safe(state, base_pop, int32_t(state.world.regiment_get_strength(reg_id) * state.defines.pop_size_per_regiment * state.defines.soldier_to_pop_damage));
+		auto casualty_pop = regiment_troop_count(state, reg_id) * state.defines.soldier_to_pop_damage;
+		demographics::reduce_pop_size_safe(state, base_pop, int32_t(std::min(double(casualty_pop), double(INT32_MAX))));
 	} 
 	
 	military::delete_regiment_safe_wrapper(state, reg_id);

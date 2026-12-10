@@ -190,6 +190,16 @@ const economy::commodity_set& unit_type_get_base_commodity_costs(const sys::stat
 
 crossing_type get_crossing_type(const sys::state& state, dcon::province_adjacency_id adj);
 void reset_unit_stats(sys::state& state);
+void rebuild_national_supply_costs(sys::state& state, dcon::nation_id nation);
+void rebuild_national_supply_costs(sys::state& state);
+void rebuild_unit_max_strengths(sys::state& state);
+void refresh_unit_max_strengths(sys::state& state, dcon::nation_id nation);
+float unit_max_strength(const sys::state& state, dcon::nation_id nation, dcon::unit_type_id type);
+float regiment_strength_scale(const sys::state& state, dcon::regiment_id regiment);
+float ship_strength_scale(const sys::state& state, dcon::ship_id ship);
+float regiment_troop_count(const sys::state& state, dcon::regiment_id regiment);
+float ship_take_combat_strength_damage(sys::state& state, dcon::ship_id ship, float damage);
+void rebase_regiment_strength(sys::state& state, dcon::regiment_id regiment, float old_maximum, float new_maximum);
 void apply_base_unit_stat_modifiers(sys::state& state);
 void restore_unsaved_values(sys::state& state); // must run after determining connectivity
 

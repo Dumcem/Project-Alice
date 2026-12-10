@@ -1151,7 +1151,7 @@ std::string format_money(float num) {
 	return prettify_currency(num); // Currency is postfixed, NOT prefixed
 }
 
-std::string format_wholenum(int32_t num) {
+std::string format_wholenum(int64_t num) {
 	std::string result;
 
 	if(num == 0) {
@@ -1159,7 +1159,7 @@ std::string format_wholenum(int32_t num) {
 		return result;
 	}
 
-	auto abs_value = num >= 0 ? num : -num;
+	auto abs_value = num >= 0 ? uint64_t(num) : uint64_t(-(num + 1)) + 1;
 
 	int32_t pcount = 0;
 	while(abs_value > 0) {

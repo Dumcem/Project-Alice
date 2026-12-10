@@ -936,7 +936,7 @@ std::string prettify(int64_t num);
 std::string prettify_currency(float num);
 std::string prettify_float(float num);
 std::string format_money(float num);
-std::string format_wholenum(int32_t num);
+std::string format_wholenum(int64_t num);
 std::string format_percentage(float num, size_t digits = 2);
 std::string format_float(float num, size_t digits = 2);
 std::string format_ratio(int32_t left, int32_t right);

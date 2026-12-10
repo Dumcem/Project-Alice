@@ -222,7 +222,6 @@ uint8_t const* read_handwritten_scenario_section(uint8_t const* ptr_in, uint8_t 
 	}
 	{ // military definitions
 		ptr_in = memcpy_deserialize(ptr_in, state.military_definitions.first_background_trait);
-		ptr_in = deserialize(ptr_in, state.military_definitions.unit_base_definitions);
 		ptr_in = memcpy_deserialize(ptr_in, state.military_definitions.base_army_unit);
 		ptr_in = memcpy_deserialize(ptr_in, state.military_definitions.base_naval_unit);
 		ptr_in = memcpy_deserialize(ptr_in, state.military_definitions.standard_civil_war);
@@ -354,6 +353,11 @@ uint8_t const* read_handwritten_scenario_section(uint8_t const* ptr_in, uint8_t 
 
 uint8_t const* read_scenario_section(uint8_t const* ptr_in, uint8_t const* section_end, sys::state& state, bool exclude_local_handwritten_fields) {
 	ptr_in = read_handwritten_scenario_section(ptr_in, section_end, state, exclude_local_handwritten_fields);
+	ptr_in = deserialize(ptr_in, state.military_definitions.unit_base_definitions);
+	ptr_in = deserialize(ptr_in, state.military_definitions.research_supply_costs);
+	state.military_definitions.national_supply_costs.clear();
+	state.military_definitions.national_unit_max_strengths.clear();
+	state.military_definitions.reported_unit_max_strength_floor.clear();
 
 	// data container
 
@@ -444,7 +448,6 @@ uint8_t* write_handwritten_scenario_section(uint8_t* ptr_in, sys::state& state, 
 	}
 	{ // military definitions
 		ptr_in = memcpy_serialize(ptr_in, state.military_definitions.first_background_trait);
-		ptr_in = serialize(ptr_in, state.military_definitions.unit_base_definitions);
 		ptr_in = memcpy_serialize(ptr_in, state.military_definitions.base_army_unit);
 		ptr_in = memcpy_serialize(ptr_in, state.military_definitions.base_naval_unit);
 		ptr_in = memcpy_serialize(ptr_in, state.military_definitions.standard_civil_war);
@@ -577,6 +580,9 @@ uint8_t* write_handwritten_scenario_section(uint8_t* ptr_in, sys::state& state, 
 
 uint8_t* write_scenario_section(uint8_t* ptr_in, sys::state& state, bool exclude_local_handwritten_fields) {
 	ptr_in = write_handwritten_scenario_section(ptr_in, state, exclude_local_handwritten_fields);
+	// Cover unit definitions and research amounts in the scenario checksum.
+	ptr_in = serialize(ptr_in, state.military_definitions.unit_base_definitions);
+	ptr_in = serialize(ptr_in, state.military_definitions.research_supply_costs);
 
 	dcon::load_record result = state.world.make_serialize_record_store_scenario();
 	std::byte* start = reinterpret_cast<std::byte*>(ptr_in);
@@ -664,7 +670,6 @@ size_t sizeof_handwritten_scenario_section(sys::state& state, bool exclude_local
 	}
 	{ // military definitions
 		sz += sizeof(state.military_definitions.first_background_trait);
-		sz += serialize_size(state.military_definitions.unit_base_definitions);
 		sz += sizeof(state.military_definitions.base_army_unit);
 		sz += sizeof(state.military_definitions.base_naval_unit);
 		sz += sizeof(state.military_definitions.standard_civil_war);
@@ -805,7 +810,9 @@ scenario_size sizeof_scenario_section(sys::state& state, bool exclude_local_hand
 	// dcon::load_record loaded;
 	auto szb = state.world.serialize_size(loaded);
 
-	return scenario_size{ sz + szb, sz };
+	auto unit_data_size = serialize_size(state.military_definitions.unit_base_definitions)
+		+ serialize_size(state.military_definitions.research_supply_costs);
+	return scenario_size{ sz + unit_data_size + szb, sz };
 }
 
 uint8_t const* read_handwritten_save_section(uint8_t const* ptr_in, uint8_t const* section_end, sys::state& state, bool exclude_local_handwritten_fields = false) {
@@ -991,6 +998,11 @@ size_t sizeof_save_section(sys::state& state, bool exclude_local_handwritten_fie
 uint8_t const* read_entire_mp_state(uint8_t const* ptr_in, uint8_t const* section_end, sys::state& state, bool exclude_local_handwritten_fields) {
 
 	ptr_in = read_handwritten_scenario_section(ptr_in, section_end, state, exclude_local_handwritten_fields);
+	ptr_in = deserialize(ptr_in, state.military_definitions.unit_base_definitions);
+	ptr_in = deserialize(ptr_in, state.military_definitions.research_supply_costs);
+	state.military_definitions.national_supply_costs.clear();
+	state.military_definitions.national_unit_max_strengths.clear();
+	state.military_definitions.reported_unit_max_strength_floor.clear();
 	ptr_in = read_handwritten_save_section(ptr_in, section_end, state, exclude_local_handwritten_fields);
 	dcon::load_record loaded;
 	std::byte const* start = reinterpret_cast<std::byte const*>(ptr_in);
@@ -999,6 +1011,9 @@ uint8_t const* read_entire_mp_state(uint8_t const* ptr_in, uint8_t const* sectio
 }
 uint8_t* write_entire_mp_state(uint8_t* ptr_in, sys::state& state, bool exclude_local_handwritten_fields) {
 	ptr_in = write_handwritten_scenario_section(ptr_in, state, exclude_local_handwritten_fields);
+	// Cover unit definitions and research amounts in the scenario checksum.
+	ptr_in = serialize(ptr_in, state.military_definitions.unit_base_definitions);
+	ptr_in = serialize(ptr_in, state.military_definitions.research_supply_costs);
 	ptr_in = write_handwritten_save_section(ptr_in, state, exclude_local_handwritten_fields);
 
 
@@ -1011,6 +1026,8 @@ uint8_t* write_entire_mp_state(uint8_t* ptr_in, sys::state& state, bool exclude_
 size_t sizeof_entire_mp_state(sys::state& state, bool exclude_local_handwritten_fields) {
 	size_t sz = 0;
 	sz += sizeof_handwritten_scenario_section(state, exclude_local_handwritten_fields);
+	sz += serialize_size(state.military_definitions.unit_base_definitions);
+	sz += serialize_size(state.military_definitions.research_supply_costs);
 	sz += sizeof_handwritten_save_section(state, exclude_local_handwritten_fields);
 	dcon::load_record loaded = state.world.make_serialize_record_store_mp_checksum_excluded();
 	sz += state.world.serialize_size(loaded);

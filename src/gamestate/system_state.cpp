@@ -4731,6 +4731,8 @@ void state::fill_unsaved_data() { // reconstructs derived values that are not di
 	culture::clear_existing_tech_effects(*this);
 	culture::repopulate_technology_effects(*this);
 	culture::repopulate_invention_effects(*this);
+	military::rebuild_national_supply_costs(*this);
+	military::rebuild_unit_max_strengths(*this);
 	military::apply_base_unit_stat_modifiers(*this);
 
 	for(uint8_t idx = 0; idx < map::national_groups_count; idx++) {

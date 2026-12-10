@@ -352,7 +352,7 @@ float estimate_reinforcement(const sys::state& state, dcon::regiment_id regiment
 	float pending_reinf = state.world.regiment_get_total_pending_reinforcement(regiment);
 	if constexpr(cap_rule == reinforcement_cap::capped_at_max_strength) {
 		combined = std::min(combined, 1.0f - (curstr + pending_reinf)); // Can only reinforce up to the amount of missing strength
-		auto limit_fraction = std::max(state.defines.alice_full_reinforce, std::min(1.0f, pop_size / state.defines.pop_size_per_regiment));
+		auto limit_fraction = std::max(state.defines.alice_full_reinforce, std::min(1.0f, pop_size / (state.defines.pop_size_per_regiment * regiment_strength_scale(state, regiment))));
 		newstr = std::min(curstr + combined, limit_fraction);
 		return std::max(newstr - curstr, 0.0f); 
 	} else if constexpr(cap_rule == reinforcement_cap::uncapped) {
@@ -455,6 +455,27 @@ float estimate_reinforcement(const sys::state& state, dcon::navy_id navy) {
 }
 // Accumulates the daily goods consumption required for a subunit (regiment or ship) for full goods fufillment using the functor for supply consumption or reinforcement consumption depending on the enum
 // Functor signature is: (dcon::commodity_id, float)
+template<unit_consumption_type consume_type, typename F>
+void for_each_unit_commodity_cost(sys::state const& state, dcon::nation_id nation, dcon::unit_type_id type, F&& consume) {
+	if constexpr(consume_type == unit_consumption_type::supply) {
+		auto const& national_costs = state.military_definitions.national_supply_costs;
+		if(nation && size_t(nation.index()) < national_costs.size()) {
+			auto const& unit_costs = national_costs[nation.index()];
+			if(!unit_costs.empty() && !unit_costs[type.index()].empty()) {
+				// Cached amounts include the base and all active signed contributions.
+				// A nonpositive total requires no goods, even if the whole basket is zero.
+				for(auto const& entry : unit_costs[type.index()]) {
+					if(entry.amount > 0.0f) {
+						consume(entry.type, entry.amount);
+					}
+				}
+				return;
+			}
+		}
+	}
+	unit_type_get_base_commodity_costs<consume_type>(state, type).for_each_commodity(consume);
+}
+
 template<unit_consumption_type consume_type, concepts::military_subunit subunit_type, typename FAccumulate>
 void accumulate_subunit_daily_goods_requirements(const sys::state& state, dcon::nation_id owner, subunit_type subunit, FAccumulate&& acc_func) {
 	assert(owner);
@@ -469,8 +490,7 @@ void accumulate_subunit_daily_goods_requirements(const sys::state& state, dcon::
 		}
 	}();
 
-	const economy::commodity_set& base_cost = unit_type_get_base_commodity_costs<consume_type>(state, type);
-	base_cost.for_each_commodity([&](dcon::commodity_id com_id, float required_amounts) {
+	for_each_unit_commodity_cost<consume_type>(state, owner, type, [&](dcon::commodity_id com_id, float required_amounts) {
 		acc_func(com_id, required_amounts * cost_mod);
 	});
 }

@@ -1478,6 +1478,10 @@ void change_province_owner(sys::state& state, dcon::province_id id, dcon::nation
 					auto old_army = src.get_regiment().get_army_from_army_membership();
 					auto new_u = fatten(state.world, state.world.create_army());
 					new_u.set_controller_from_army_control(new_owner);
+					auto type = src.get_regiment().get_type();
+					military::rebase_regiment_strength(state, src.get_regiment(),
+						military::unit_max_strength(state, old_army.get_controller_from_army_control(), type),
+						military::unit_max_strength(state, new_owner, type));
 					src.get_regiment().set_army_from_army_membership(new_u);
 					// if the previous army is now empty, clean it up early so incoming collitions with enemy armies on the same day can be handled properly
 					if(old_army.get_army_membership().begin() == old_army.get_army_membership().end()) {

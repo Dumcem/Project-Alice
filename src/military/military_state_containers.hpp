@@ -26,6 +26,7 @@ struct unit_definition : public sys::unit_variable_stats {
 	economy::commodity_set build_cost;
 	economy::commodity_set supply_cost;
 
+	float max_strength = 0.0f;
 	int32_t colonial_points = 0;
 	int32_t min_port_level = 0;
 	int32_t limit_per_port = -1;
@@ -43,7 +44,8 @@ struct unit_definition : public sys::unit_variable_stats {
 	bool active = true;
 
 	unit_type type = unit_type::infantry;
-	uint16_t padding = 0;
+	bool has_max_strength = false;
+	uint8_t padding = 0;
 
 	unit_definition() {
 	}
@@ -52,6 +54,7 @@ static_assert(sizeof(unit_definition) ==
 	sizeof(sys::unit_variable_stats)
 	+ sizeof(unit_definition::build_cost)
 	+ sizeof(unit_definition::supply_cost)
+	+ sizeof(unit_definition::max_strength)
 	+ sizeof(unit_definition::colonial_points)
 	+ sizeof(unit_definition::min_port_level)
 	+ sizeof(unit_definition::limit_per_port)
@@ -65,10 +68,17 @@ static_assert(sizeof(unit_definition) ==
 	+ sizeof(unit_definition::primary_culture)
 	+ sizeof(unit_definition::active)
 	+ sizeof(unit_definition::type)
+	+ sizeof(unit_definition::has_max_strength)
 	+ sizeof(unit_definition::padding));
 
 struct global_military_state {
 	tagged_vector<unit_definition, dcon::unit_type_id> unit_base_definitions;
+	// Scenario data referenced by the ranges in technology and invention unit modifiers.
+	std::vector<sys::commodity_modifier> research_supply_costs;
+	// Rebuilt from active research. An empty type basket uses its unmodified definition.
+	std::vector<std::vector<std::vector<sys::commodity_modifier>>> national_supply_costs;
+	std::vector<std::vector<float>> national_unit_max_strengths;
+	std::vector<bool> reported_unit_max_strength_floor;
 
 	dcon::leader_trait_id first_background_trait;
 

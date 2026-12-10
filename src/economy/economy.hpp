@@ -10,6 +10,9 @@
 
 namespace economy {
 
+void populate_army_consumption(sys::state& state);
+void populate_navy_consumption(sys::state& state);
+
 void initialize_needs_weights(sys::state& state, dcon::market_id n);
 
 template<typename T>

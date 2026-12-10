@@ -212,10 +212,15 @@ static_assert(sizeof(national_modifier_definition) ==
 	+ sizeof(national_modifier_definition::offsets));
 
 struct unit_modifier : public unit_variable_stats {
+	uint32_t supply_cost_start = 0;
+	uint32_t supply_cost_count = 0;
+	float max_strength_delta = 0.0f;
 	dcon::unit_type_id type;
 	uint8_t padding[3] = { 0 };
 	bool operator==(const unit_modifier& other) const {
-		return dynamic_cast<const unit_variable_stats&>(other) == dynamic_cast<const unit_variable_stats&>(*this) && other.type == type;
+		return dynamic_cast<const unit_variable_stats&>(other) == dynamic_cast<const unit_variable_stats&>(*this) && other.type == type
+			&& other.supply_cost_start == supply_cost_start && other.supply_cost_count == supply_cost_count
+			&& other.max_strength_delta == max_strength_delta;
 	}
 	bool operator!=(const unit_modifier& other) const {
 		return !(other == *this);
@@ -223,6 +228,9 @@ struct unit_modifier : public unit_variable_stats {
 };
 static_assert(sizeof(unit_modifier) ==
 	sizeof(unit_variable_stats)
+	+ sizeof(unit_modifier::supply_cost_start)
+	+ sizeof(unit_modifier::supply_cost_count)
+	+ sizeof(unit_modifier::max_strength_delta)
 	+ sizeof(unit_modifier::type)
 	+ sizeof(unit_modifier::padding));
 

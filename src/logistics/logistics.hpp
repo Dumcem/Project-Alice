@@ -2,6 +2,9 @@
 #include "system_state_forward.hpp"
 namespace logistics {
 
+template<concepts::military_unit unit_type>
+void update_unit_commodity_satisfaction(sys::state& state, unit_type unit);
+
 
 dcon::province_id supply_route_get_destination(const sys::state& state, dcon::army_supply_route_id route);
 dcon::province_id supply_route_get_destination(const sys::state& state, dcon::navy_supply_route_id route);

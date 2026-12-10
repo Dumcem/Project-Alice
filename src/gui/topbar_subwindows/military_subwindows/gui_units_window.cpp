@@ -102,11 +102,15 @@ public:
 		if(std::holds_alternative<T>(container)) {
 			T unit = std::get<T>(container);
 			if constexpr(std::is_same_v<T, dcon::army_id>) {
-				auto subunits = military::unit_get_membership(state, unit);
-				uint32_t subunit_count = uint32_t(subunits.end() - subunits.begin());
-				float cur_strength = military::unit_get_strength(state, unit) * state.defines.pop_size_per_regiment;
-				float max_str = subunit_count * state.defines.pop_size_per_regiment;
-				text::add_line(state, contents, "military_strength_tooltip2", text::variable_type::percent, uint8_t(progress * 100), text::variable_type::value, uint32_t(cur_strength), text::variable_type::max, uint32_t(max_str) );
+				float cur_strength = 0.0f;
+				float max_strength = 0.0f;
+				for(auto member : military::unit_get_membership(state, unit)) {
+					auto regiment = member.get_regiment();
+					cur_strength += military::regiment_troop_count(state, regiment);
+					max_strength += state.defines.pop_size_per_regiment * military::regiment_strength_scale(state, regiment);
+				}
+				text::add_line(state, contents, "military_strength_tooltip2", text::variable_type::percent, uint8_t(progress * 100),
+					text::variable_type::value, int64_t(cur_strength), text::variable_type::max, int64_t(max_strength));
 			}
 			else {
 				text::add_line(state, contents, "MILITARY_SHIPSTRENGTH_TOOLTIP2", text::variable_type::percent, uint8_t(progress * 100));
@@ -440,7 +444,7 @@ public:
 				state.world.army_for_each_army_membership_as_army(army, [&](dcon::army_membership_id amid) {
 					auto rid = state.world.army_membership_get_regiment(amid);
 					full_strength += 1.f * state.defines.pop_size_per_regiment;
-					strength += state.world.regiment_get_strength(rid) * state.defines.pop_size_per_regiment;
+					strength += military::regiment_troop_count(state, rid);
 					full_organization += 1.0f;
 					organization += state.world.regiment_get_org(rid);
 					++regiments;

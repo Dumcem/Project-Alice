@@ -424,10 +424,30 @@ void repopulate_invention_effects(sys::state& state) {
 	}
 }
 
+static void update_research_supply_costs(sys::state& state, dcon::nation_id nation, auto const& unit_modifiers) {
+	for(auto const& modifier : unit_modifiers) {
+		if(modifier.supply_cost_count != 0) {
+			military::rebuild_national_supply_costs(state, nation);
+			return;
+		}
+	}
+}
+
+static void update_unit_max_strengths(sys::state& state, dcon::nation_id nation, auto const& unit_modifiers) {
+	for(auto const& modifier : unit_modifiers) {
+		if(modifier.max_strength_delta != 0.0f) {
+			military::refresh_unit_max_strengths(state, nation);
+			return;
+		}
+	}
+}
+
 void apply_technology(sys::state& state, dcon::nation_id target_nation, dcon::technology_id t_id) {
 	auto tech_id = fatten(state.world, t_id);
 
 	state.world.nation_set_active_technologies(target_nation, t_id, true);
+	update_research_supply_costs(state, target_nation, state.world.technology_get_modified_units(t_id));
+	update_unit_max_strengths(state, target_nation, state.world.technology_get_modified_units(t_id));
 
 	auto tech_mod = tech_id.get_modifier();
 	if(tech_mod) {
@@ -509,6 +529,8 @@ void remove_technology(sys::state& state, dcon::nation_id target_nation, dcon::t
 	auto tech_id = fatten(state.world, t_id);
 
 	state.world.nation_set_active_technologies(target_nation, t_id, false);
+	update_research_supply_costs(state, target_nation, state.world.technology_get_modified_units(t_id));
+	update_unit_max_strengths(state, target_nation, state.world.technology_get_modified_units(t_id));
 
 	auto tech_mod = tech_id.get_modifier();
 	if(tech_mod) {
@@ -589,6 +611,8 @@ void apply_invention(sys::state& state, dcon::nation_id target_nation, dcon::inv
 	auto inv_id = fatten(state.world, i_id);
 
 	state.world.nation_set_active_inventions(target_nation, i_id, true);
+	update_research_supply_costs(state, target_nation, state.world.invention_get_modified_units(i_id));
+	update_unit_max_strengths(state, target_nation, state.world.invention_get_modified_units(i_id));
 
 	// apply modifiers from active inventions
 	auto inv_mod = inv_id.get_modifier();
@@ -710,6 +734,8 @@ void remove_invention(sys::state& state, dcon::nation_id target_nation,
 	auto inv_id = fatten(state.world, i_id);
 
 	state.world.nation_set_active_inventions(target_nation, i_id, false);
+	update_research_supply_costs(state, target_nation, state.world.invention_get_modified_units(i_id));
+	update_unit_max_strengths(state, target_nation, state.world.invention_get_modified_units(i_id));
 
 	// apply modifiers from active inventions
 	auto inv_mod = inv_id.get_modifier();

@@ -1836,6 +1836,8 @@ void create_nation_based_on_template(sys::state& state, dcon::nation_id n, dcon:
 	state.world.for_each_invention([&](dcon::invention_id t) {
 		state.world.nation_set_active_inventions(n, t, state.world.nation_get_active_inventions(base, t));
 	});
+	military::rebuild_national_supply_costs(state, n);
+	military::refresh_unit_max_strengths(state, n);
 	state.world.for_each_issue(
 			[&](dcon::issue_id t) { state.world.nation_set_issues(n, t, state.world.nation_get_issues(base, t)); });
 	if(!state.world.nation_get_is_civilized(base)) {

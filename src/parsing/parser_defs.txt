@@ -578,7 +578,7 @@ unit_definition
 	floating_flag  value      none             discard
 	weighted_value value      none             discard
 	priority       value      none             discard
-	max_strength   value      none             discard
+	max_strength   value      text             member_fn (read_max_strength)
 	limit_per_port value      int              member
 	naval_icon     value      int              member
 	capital        value      bool             member
@@ -910,7 +910,12 @@ main_pop_type_file
 	assimilation_chance       extern       make_poptype_pop_chance    member_fn
 	conversion_chance         extern       make_poptype_pop_chance    member_fn
 
+research_supply_commodity_set
+	#any                  value      text             member_fn
+
 unit_modifier_body
+	max_strength          value      text             member_fn (read_max_strength)
+	supply_cost           group      research_supply_commodity_set member
 	default_organisation  value      int              member
 	maximum_speed         value      float            member
 	build_time            value      int              member

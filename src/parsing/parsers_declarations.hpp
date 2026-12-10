@@ -1688,6 +1688,7 @@ struct military_build_commodity_set : public commodity_set {
 
 
 struct unit_definition : public military::unit_definition {
+	void read_max_strength(association_type, std::string_view value, error_handler& err, int32_t line, scenario_building_context&);
 	void unit_type_text(association_type, std::string_view value, error_handler& err, int32_t line, scenario_building_context& context) {
 		if(is_fixed_token_ci(value.data(), value.data() + value.length(), "support"))
 			type = military::unit_type::support;
@@ -2286,7 +2287,19 @@ struct invention_context {
 	dcon::invention_id id;
 };
 
+struct research_supply_commodity_set {
+	std::vector<sys::commodity_modifier> entries;
+
+	void finish(tech_context&) { }
+	void finish(invention_context&) { }
+	void any_value(std::string_view name, association_type, std::string_view value, error_handler& err, int32_t line, tech_context& context);
+	void any_value(std::string_view name, association_type, std::string_view value, error_handler& err, int32_t line, invention_context& context);
+};
+
 struct unit_modifier_body : public sys::unit_modifier {
+	void read_max_strength(association_type, std::string_view value, error_handler& err, int32_t line, tech_context&);
+	void read_max_strength(association_type, std::string_view value, error_handler& err, int32_t line, invention_context&);
+	research_supply_commodity_set supply_cost;
 	template<typename T>
 	void finish(T&) { }
 };
