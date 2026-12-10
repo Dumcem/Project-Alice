@@ -169,19 +169,20 @@ available while PRs are awaiting review, rejected, closed or otherwise unmerged.
 Assess upstream acceptance and local suitability separately.
 
 GitHub showed the five PRs open and ready for review on 4 December 2026.
-The upstream CI column describes the PR head checked on that date.
+The upstream CI column records results for the listed PR heads.
 
 | Contribution | PR head | Revision in the adopted checkpoint | Upstream CI |
 | --- | --- | --- | --- |
-| [Construction limits #2363](https://github.com/schombert/Project-Alice/pull/2363) | `1fd89dc0` | `1fd89dc0` | [Build Matrix](https://github.com/schombert/Project-Alice/actions/runs/46602633046) and [Build AppImage](https://github.com/schombert/Project-Alice/actions/runs/46602633040) succeeded |
+| [Construction limits #2363](https://github.com/schombert/Project-Alice/pull/2363) | `ac058895` | `1fd89dc0` | [Build Matrix](https://github.com/schombert/Project-Alice/actions/runs/48643878844) and [Build AppImage](https://github.com/schombert/Project-Alice/actions/runs/48643878679) require authorization. [Build Matrix](https://github.com/schombert/Project-Alice/actions/runs/46602633046) and [Build AppImage](https://github.com/schombert/Project-Alice/actions/runs/46602633040) passed for `1fd89dc0`. |
 | [Factory presence #2364](https://github.com/schombert/Project-Alice/pull/2364) | `4f5a62e5` | `4f5a62e5` | [Build Matrix](https://github.com/schombert/Project-Alice/actions/runs/46486111940) and [Build AppImage](https://github.com/schombert/Project-Alice/actions/runs/46486111965) require authorization |
 | [Scripted naval grants #2365](https://github.com/schombert/Project-Alice/pull/2365) | `730383d1` | `730383d1` | [Build Matrix](https://github.com/schombert/Project-Alice/actions/runs/46900452961) and [Build AppImage](https://github.com/schombert/Project-Alice/actions/runs/46900452990) require authorization |
 | [Battle events #2366](https://github.com/schombert/Project-Alice/pull/2366) | `f3122382` | `f3122382` | [Build Matrix](https://github.com/schombert/Project-Alice/actions/runs/46849626784) and [Build AppImage](https://github.com/schombert/Project-Alice/actions/runs/46849626429) require authorization |
-| [Naval AI #2367](https://github.com/schombert/Project-Alice/pull/2367) | `c8e7acdb` | `4e58db27` | [Build Matrix](https://github.com/schombert/Project-Alice/actions/runs/47290657581) and [Build AppImage](https://github.com/schombert/Project-Alice/actions/runs/47290657566) require authorization |
+| [Naval AI #2367](https://github.com/schombert/Project-Alice/pull/2367) | `c8e7acdb` | `4e58db27` | [Build Matrix](https://github.com/schombert/Project-Alice/actions/runs/47290657581) and [Build AppImage](https://github.com/schombert/Project-Alice/actions/runs/47290657566) succeeded |
 
-The successful runs for #2363 cover compilation on Windows and Linux and Linux
-AppImage packaging. The reported Catch2 and CTest evidence is from local Windows
-builds. TGC script contributions are tracked in the
+The successful runs for the previous #2363 head and the current #2367 head
+cover compilation on Windows and Linux and Linux AppImage packaging. The
+reported Catch2 and CTest evidence is from local Windows builds. TGC script
+contributions are tracked in the
 [TGC upstream register](https://github.com/Dumcem/The-Grand-Combo/blob/master/docs/upstream_delta_register.md).
 
 ## Engine contracts and regression evidence
@@ -252,18 +253,38 @@ A positive value contributes that many slots for each owned coastal province at
 the class's minimum base level or above. Ownership contributes capacity,
 including eligible occupied and overseas ports. The build-site command separately
 checks control and overseas eligibility. Existing ships and orders use slots.
+The signed `min_port_level` defaults to zero. The parser preserves in-range
+negative values. Both zero and negative thresholds admit level-zero ports.
+TGC Core and Timeline define thresholds from 0 to 7, with zero also the default
+when omitted.
 Player templates, host and AI orders must check the live state before each
 enqueue. Scripted naval grants bypass construction eligibility and count in the
 cap after creation. Global naval supply affects fleet logistics independently of
 the class cap.
-[Victoria II 3.04 evidence](https://github.com/Dumcem/The-Grand-Combo/blob/master/TGC/docs/1966_balance_audit.md#raw-values-versus-engine-applied-values) · [Implementation](../src/military/military.cpp#L1535-L1565) · [Fixtures](../tests/naval_construction_tests.cpp)
+[Victoria II 3.04 evidence](https://github.com/Dumcem/The-Grand-Combo/blob/master/TGC/docs/1966_balance_audit.md#raw-values-versus-engine-applied-values) · [Implementation](../src/military/military.cpp#L1751-L1780) · [Fixtures](../tests/naval_construction_tests.cpp)
 
-The #2363 revision `1fd89dc0` passed seven Catch2 cases with 102 assertions and
-seven CTest cases in both Windows build profiles. In the consolidated checkpoint,
-the combined fixtures verify the round trip, AI fallback when a class starts at
-its cap, a mid-cycle cap and accounting only for accepted orders. The
-[scenario checksum boundary](#scenario-and-save-compatibility) remains an engine
-issue deferred separately from the cap.
+The [#2363 review change](https://github.com/Dumcem/Project-Alice/commit/ac0588959c796536c5d1b8606cd7c3131072491e)
+removed the separate negative-threshold guard, which had assigned zero capacity
+despite the build site's level check passing. The consolidated implementation is
+[`8d3136b7`](https://github.com/Dumcem/Project-Alice/commit/8d3136b708c7ff903fa0fd477b98d2c3daa97ef9).
+MSVC 2022 and Ninja built `Alice`, `AliceIncremental` and `tests_project` in
+Windows Debug x64 for both revisions. The standalone PR passed 7 Catch2 cases
+with 106 assertions and 7 CTest cases. The consolidated branch passed 31 Catch2
+cases with 749 assertions and 31 CTest cases across construction, naval AI,
+their composition and scripted grants. The fixtures cover the signed parser
+round trip, zero and negative thresholds at level-zero ports, fallback at the
+class cap, and accounting for accepted orders during the construction cycle.
+[Review thread](https://github.com/schombert/Project-Alice/pull/2363#discussion_r4819842416) · [Published reply](https://github.com/schombert/Project-Alice/pull/2363#discussion_r4878990541)
+
+Low severity for TGC. The shared integer parser only reports
+`std::errc::invalid_argument`. Out-of-range inputs leave its initialized
+value at zero without a diagnostic, so a malformed port threshold can remove
+the base requirement. The TGC unit files use in-range values. Reassess during
+shared parser hardening or if a real unit file triggers the overflow path.
+[Integer parser](../src/parsing/parsers.cpp)
+
+The [scenario checksum boundary](#scenario-and-save-compatibility) remains an
+engine issue deferred separately from the cap.
 
 ### Factory presence
 
