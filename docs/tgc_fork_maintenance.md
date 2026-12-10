@@ -580,7 +580,11 @@ commit `a77b2e522348802e210d9e785b18d851a24eaa52` with the separate
 national attrition commit. TGC revision `34641595232275acaaf3c0d7a8a47a61ebcfae4d` was deployed in independent
 offline Windows Sandbox sessions for Core and Timeline. Both scenario 195 files
 generated with zero errors and reached the responsive initial window. The
-adopted runtime remains `f126b642`.
+adopted runtime remains `f126b642`. The 02.13 local fast-forward of `tgc`
+records the qualified candidate and its documentation. Runtime selection
+still uses the explicitly adopted commit and package manifest. Publishing
+the branch, adopting a replacement checkpoint and deploying it to the
+operational installation each require authorization.
 
 The isolated Release SSE x64 package has 713 files and 141 generated Lua
 bindings. Its SHA-256 manifest is
