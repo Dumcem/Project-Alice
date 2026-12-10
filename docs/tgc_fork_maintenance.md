@@ -43,7 +43,26 @@ approved.
 
 ## Adopted runtime and qualified package
 
-The adopted engine is [`f126b642`](https://github.com/Dumcem/Project-Alice/commit/f126b642cff401e229765c1f29486eaa3ba0e616),
+The locally adopted checkpoint on 10 December 2026 is
+`8c207d3fb611f2feab76f079c339b78b63d86ced`, tagged `tgc-checkpoint-2026-12-10`.
+Its official base is `a3006d9e8d229dc52877a5dd76a6cfab230a745d`.
+The qualified package is `2026-12-10-8c207d3f-win64-sse-runtime` in the
+local releases archive. It contains 713 files and 141 generated Lua bindings.
+Its manifest SHA-256 is
+`edcd6fe525bca6c6e622669fe2b92fb7df8171ef8469b50dad1fcd6448a1f811`.
+The tag identifies the technical commit. The branch also includes later
+documentation commits. Publication is on hold for commit identity review.
+The operational installation still uses the previous checkpoint.
+
+Scenario format 195 requires a new cache or an exact compatible fixture.
+Save format 47 is shared with the previous checkpoint but loading also
+requires the matching scenario checksum. Retain the matching engine, TGC
+data and scenario for earlier campaigns. See the [02.12 evidence](#integrated-timeline-candidate-0212)
+and the rollback package below.
+
+### Previous operational checkpoint and rollback
+
+The previous engine is [`f126b642`](https://github.com/Dumcem/Project-Alice/commit/f126b642cff401e229765c1f29486eaa3ba0e616),
 tagged [`tgc-checkpoint-2026-12-02`](https://github.com/Dumcem/Project-Alice/tree/tgc-checkpoint-2026-12-02).
 Its official base is [`a3006d9e`](https://github.com/schombert/Project-Alice/commit/a3006d9e8d229dc52877a5dd76a6cfab230a745d),
 which includes [#2362](https://github.com/schombert/Project-Alice/pull/2362).
@@ -54,7 +73,7 @@ Release SSE x64. Each build passed 46 Catch2 cases with 1,237 assertions and
 46 CTest cases, including cross-fix interactions, round trips and loader rejection
 of earlier standalone formats.
 
-The adopted Windows package is `2026-12-03-f126b642-win64-sse-runtime`.
+The previous Windows package is `2026-12-03-f126b642-win64-sse-runtime`.
 Its `BUILD.json` identifies the engine and build and its `SHA256SUMS.txt`
 covers 713 payload files, including 141 generated Lua bindings. The payload
 manifest SHA-256 is
@@ -580,7 +599,7 @@ commit `a77b2e522348802e210d9e785b18d851a24eaa52` with the separate
 national attrition commit. TGC revision `34641595232275acaaf3c0d7a8a47a61ebcfae4d` was deployed in independent
 offline Windows Sandbox sessions for Core and Timeline. Both scenario 195 files
 generated with zero errors and reached the responsive initial window. The
-adopted runtime remains `f126b642`. The 02.13 local fast-forward of `tgc`
+operational runtime remains `f126b642`. The 02.13 local fast-forward of `tgc`
 records the qualified candidate and its documentation. Runtime selection
 still uses the explicitly adopted commit and package manifest. Publishing
 the branch, adopting a replacement checkpoint and deploying it to the
