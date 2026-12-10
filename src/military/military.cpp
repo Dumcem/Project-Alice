@@ -7115,10 +7115,8 @@ float navy_attrition_modifiers(const sys::state& state, dcon::navy_id a, dcon::p
 	/*Sea attrition is always 0% if adjacent to a land province which is controlled by the navy controller or the navy controller is allied or in a common war with the land province controller.
 	If adjacent to a land province and the above isn't the case, the unit will only take attrition if it is outside the supply range decided by define:SUPPLY_RANGE * supply_range modifiers. Any port lvl 1 or higher counts as a supply origin point
 	If on the deep ocean (all adjacent provinces are sea), the unit will always take attrition.
-	Sea attrition only ticks monthly, and does not tick on province arrival.
-	Each valid attrition tick has a base of 1.0% added to (months_outside_naval_range * 2.0%)
-	Navies docked in a land province or in battles cannot take attrition
-	The raw values used are monthly, but scaled down to be daily so it can be applied daily
+	Geographic attrition is applied daily. Its monthly rate starts at 1% and increases by 2% for each month outside range.
+	Land and accessible coastal waters clear the range timer. The caller excludes fleets in battle.
 	*/
 
 	sys::date outside_rng_since = state.world.navy_get_outside_naval_range_since(a);
@@ -7127,7 +7125,11 @@ float navy_attrition_modifiers(const sys::state& state, dcon::navy_id a, dcon::p
 	}
 	assert(state.current_date.value >= outside_rng_since.value);
 	uint32_t months_outside_naval_rng = (state.current_date.value - outside_rng_since.value) / sys::month_approx_days;
-	return navy_outside_range_base_daily_attrition + float(months_outside_naval_rng) * navy_months_outside_range_daily_attrition;
+	float geographic_attrition = navy_outside_range_base_daily_attrition
+		+ float(months_outside_naval_rng) * navy_months_outside_range_daily_attrition;
+	auto controller = unit_get_controller(state, a);
+	float national_modifier = controller ? state.world.nation_get_modifier_values(controller, sys::national_mod_offsets::naval_attrition) : 0.0f;
+	return geographic_attrition * std::max(0.0f, 1.0f + national_modifier);
 }
 // Checks if it is at all possible in any scenario for the navy to receive attrition. Not the same as will_recieve_attrition
 bool navy_eligible_for_attrition(const sys::state& state, dcon::navy_id a) {

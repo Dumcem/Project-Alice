@@ -357,19 +357,248 @@ balance against Victoria II remain TGC re-baseline questions. The build and
 fixture results above cover command and simulation contracts exercised by the
 tests.
 
+### Research modifiers for military upkeep
+
+The adopted fork reads the unit definition's upkeep basket and scales its
+amounts for military consumption. The technology and invention unit parsers
+previously discarded nested supply cost groups. In Victoria II 3.04, such a
+group adds amounts by commodity and can introduce a commodity absent from the
+unit definition. The analysis of the Steam executable traced group parsing at
+0x005BACD9, merging at 0x005BD9B4 and 0x0047DC20, unit requirements at
+0x005C8F10, and national aggregation at 0x00538200. Actual purchases also
+depend on the stockpile, budget and supply available.
+[TGC reverse-engineering evidence](https://github.com/Dumcem/The-Grand-Combo/blob/master/docs/rebaseline_backlog.md)
+
+The local implementation stores the declared amounts as scenario data.
+Technology and invention unit modifiers reference contiguous ranges in that
+data. Parsing a nonzero amount registers the commodity in the supply-only and
+the combined supply/build registries. It leaves the construction-only
+registry alone. A country's active research determines the effective upkeep
+basket for each affected unit type. The land and naval base modifiers expand
+to their respective domains using the same scope as unit statistic changes.
+Research changes and nation templating refresh the affected nation. Loading
+rebuilds the baskets from the active flags. The effective basket can grow past
+the eight slots of a base unit definition and preserves the base lookup on
+unaffected types. Zero assignments add no requirements. Invalid commodity or
+amount tokens produce parser diagnostics. Signed reductions participate in the
+same summation as positive additions. Victoria II uses 15 fractional bits in
+its signed 64-bit supply arithmetic. Alice reads decimal inputs within that
+magnitude and retains its own float arithmetic.
+[Parser](../src/parsing/parsers_declarations.cpp) and [basket reconstruction](../src/military/military.cpp)
+
+Army and navy market demand, AI stockpile targets, logistics requirements and
+distribution, reports of last required goods, and unit upkeep tooltips read
+the same effective basket. Their existing consumption factors and budget
+calculations still apply. Reinforcements, repair and construction still use
+their own base build basket. The virtual merchant fleets use their existing
+market-owned cargo model. The type-only Web API continues to report base
+definition metadata.
+[Shared consumption](../src/military/military_templates.hpp), [demand](../src/economy/economy.cpp),
+[logistics](../src/logistics/logistics.cpp) and [AI stockpiles](../src/ai/ai_economy.cpp)
+
+The [test fixtures](../tests/research_supply_tests.cpp) exercise parsing,
+research changes, nation and type isolation, army and navy demand, full and
+partial supply, consumption factors, reinforcement goods, and scenario and
+save reconstruction. The motorization fixture uses infantry, guards, engineers
+and irregulars with 0.05 automobiles and 0.10 fuel each. TGC Core's technology
+and invention directories contain no research supply cost groups. The Core
+fixture exercises the base demand path with ordinary research active. The four
+motorized regiments require 0.20 automobiles and 0.40 fuel with neutral
+consumption factors. Their market demand is 0.30 and 0.60 in the fixture at
+Alice's 150% purchasing cap. The test also checks AI reserve targets, a
+separate country, and demand after removal.
+
+The 02.08 incremental Windows Debug x64 and Release SSE x64 builds each
+produced Alice, AliceIncremental and tests_project. Catch2 passed 73 cases
+with 2,275 assertions per build. CTest passed the same 73 cases per build.
+The selection includes eight upkeep fixtures and existing naval AI,
+construction, scripted navy, battle, historical OOB, POP source replacement
+and format regressions.
+
+Victoria II's signed merge and requirements routines establish additive
+contributions. Its eventual treatment of a negative net unit requirement at
+purchase remains undetermined. The project approved a zero floor for Alice
+to keep demand, reserve targets and routed quantities nonnegative. The
+country's cache retains the signed sum of the base amount and all active
+contributions. The shared upkeep iterator skips nonpositive totals before
+consumption factors or any downstream consumer. A fully suppressed basket
+stays empty at that interface and does not fall back to the base basket.
+The normal zero-required branch handles its supply satisfaction, including
+the existing naval supply cap penalty.
+
+The negative-net fixture checks exact and excess reductions, a negative
+contribution for a new commodity, both activation orders, removal, repeated
+reconstruction, market demand, combined government demand, AI reserve
+targets and allocation with a partially supplied route. Serialization fixtures
+exercise fully suppressed upkeep after loading. The floor is derived, so
+scenario 194, save 47, their payloads and checksum inputs stay the same as
+the 02.07 candidate.
+
+The integrated milestone should generate and load a fresh Core and Timeline
+cache from verified inputs, confirm the Timeline's motorization registry and
+demand, and check which diagnostics remain. The implementation is a local
+candidate pending that runtime qualification.
+
+The feature can benefit other mods and has no functional dependence on the
+fork's naval selector, order of battle or regiment-source fixes. It does use
+the stockpile and route architecture introduced upstream. A focused
+contribution remains worthwhile after local validation. Its review should
+evaluate the zero floor as an Alice economic invariant and check the change
+against current upstream serialization and logistics.
+[Upstream logistics architecture](https://github.com/schombert/Project-Alice/pull/2324)
+
+### Maximum unit strength
+
+The parser previously discarded base maximum strength and rejected the key
+inside research unit modifiers. Victoria II 3.04 stores the configured
+capacity separately from current strength. Its parser writes definition field
+0xB0 at 0x005BAA91, and the research merge adds that field at 0x005BD94C.
+The setter at 0x005C02F0 caps current strength against the effective definition.
+The per-country research merge calls at 0x00568F75 and 0x00569041 write unit
+definitions. The traced path has no direct credit to subunit current strength.
+The recover and attrition paths use capacity to compute a change in absolute
+strength. The exact combat scaling of a custom capacity remains outside
+this evidence.
+[TGC reverse-engineering evidence](https://github.com/Dumcem/The-Grand-Combo/blob/master/docs/rebaseline_backlog.md)
+
+Definitions can declare a signed decimal capacity. The parser checks the
+source range of Victoria II's signed thousandths and stores the value as an
+Alice float. Omitted values retain Alice's implicit capacities of 3 for
+land units and 100 for ships. Active
+technologies and inventions add signed contributions per country and type.
+The army and navy groups expand to the matching types. Alice applies the
+approved minimum of 1 after summation. A runtime diagnostic names the first
+affected country and type and reports the pre-floor sum. It appears at most
+once per type in a loaded scenario. Source amounts remain intact for
+removal and reconstruction. These bounds are Alice's resilience policy.
+
+Current strength stays a fraction. On a research or control change that
+changes capacity, the engine preserves current absolute strength, capped
+at the new maximum. Queued recruits preserve their absolute amount. Units
+constructed at full strength start at the current maximum. The simulation
+uses standard points for combat damage, relative attrition and recovery,
+and existing relative offensive efficiency and upkeep. Land losses and
+troop counts translate back to nominal regiment size with
+POP_SIZE_PER_REGIMENT and the capacity ratio. POP recruitment thresholds,
+eligibility and source selection still use the existing rules. The POP
+availability check for reinforcements uses the unit's effective capacity.
+Construction and repair goods and the research upkeep basket retain their
+existing definitions. Naval selection continues to use its existing
+combat stats and construction constraints.
+[Capacity, damage and repair](../src/military/military.cpp) and [reinforcement limits](../src/military/military_templates.hpp)
+
+The carrier fixture exercises 123, 130, 140, 148 and 156 across four
+inventions. It compares current absolute strength, combat damage,
+repair, attrition and upkeep with an unmodified country and a
+standard ship. The land fixture observes queued recruits, troop counts,
+and the debit to the original soldier POP. Serialization fixtures check
+scenario, save and full multiplayer state sections and reconstruct the
+derived limits from active research. Windows Debug x64 and Release SSE x64
+both built Alice, AliceIncremental and tests_project. Catch2 passed 76 cases
+with 2,363 assertions per build. CTest again passed 76 cases in each build,
+including upkeep, naval AI, battle, format, OOB and POP source regressions.
+The previous Core replay remains baseline evidence. The standard capacity
+ratio is exactly 1 and the saved strength representation and recruitment
+policy are unchanged. The new tests remain synthetic.
+
+Scenario 195 stores the expanded unit definitions and modifiers and
+includes the base unit definitions in the checksummed section. Save 47
+still persists the same fraction in the same field. Loading rebuilds the
+limits before the next simulation step without applying the research
+change again to saved strength. Existing caches need regeneration and
+ordinary loading requires the corresponding scenario checksum.
+
+Requalify Core and Timeline from verified inputs. Check historical units
+and the four invention diagnostics, then validate the capacity and the
+first damage and repair cycle for an existing carrier in a controlled
+fixture. The independent upstream opportunity is a generic, moderate
+engine change with dependencies in combat, POP accounting and
+serialization. Review it against the upstream logistics and prior
+naval AI work before preparing an independent contribution.
+[Upstream logistics](https://github.com/schombert/Project-Alice/pull/2324) and [naval AI selection](https://github.com/schombert/Project-Alice/pull/2367)
+
+### National naval attrition
+
+The national naval_attrition modifier was parsed and aggregated but had no
+consumer in the naval damage calculation. In Victoria II 3.04 the national
+field at +0x24 is aggregated at 0x0056CC6E and read by geographic attrition
+at 0x005D82D3. Naval supply range and low-supply damage use separate code
+paths. The nested navy_base assignment in TGC supertankers is a separate
+unit-scope discrepancy (TD22). Its observed Victoria II write targets a
+reconnaissance field. The national implementation leaves that assignment
+and its interpretation outside this change.
+[TGC reverse-engineering evidence](https://github.com/Dumcem/The-Grand-Combo/blob/master/docs/rebaseline_backlog.md)
+
+Alice now multiplies geographic attrition by max(0, 1 + the fleet
+controller's effective national modifier). The common geographic function
+feeds both daily damage and the monthly estimate used by interface alerts
+and tooltips. Low-supply damage is added separately. The existing ship
+strength clamp limits damage to the remaining strength. Daily cadence,
+out-of-range accumulation, port and accessible coast protection,
+supply_range and combat eligibility follow the existing Alice rules from
+the #2362 baseline. In particular, a port clears geographic exposure
+while low supply can still cause damage. The AI retains its separate
+low-supply spending and ship deletion policy. Its decisions can observe
+the resulting ship strength.
+[Upstream #2362 merge](https://github.com/schombert/Project-Alice/commit/a3006d9e8d229dc52877a5dd76a6cfab230a745d)
+
+The three Core inventions naval_exercises, early_radar and sonar each add
+-0.10. Timeline adds a fourth -0.10 through nuclear_powered_ships. The
+synthetic fixtures parse and activate those values through the normal
+invention pipeline, producing geographic factors of 0.70 and 0.60.
+They measure daily damage and the monthly estimate, exercise modifier
+reconstruction after loading, and check geographic protection and supply
+damage together, including at a fully suppressed geographic rate.
+Standard and custom ship capacity still consume the same fractional
+attrition rate. The supply case uses a research-added commodity and
+actual logistics satisfaction. Fixture results are for Alice's daily
+model. Victoria II's timing, eligibility, rounding and probabilistic
+damage can produce different campaign results.
+
+The Windows Debug x64 and Release SSE x64 builds each passed 78 Catch2
+cases with 2,434 assertions and 78 CTest cases. The suite includes the
+upkeep, maximum strength and existing range and scripted fleet regressions.
+The range fixture changes supply_range independently and checks both
+sides of the threshold. TGC upstream also declares the same three Core
+values. The Steam base files independently confirm the naval_exercises
+value.
+
+Scenario 195, save 47 and checksum inputs retain their 02.09 contracts.
+The 1966 semantic tooling may later describe the national geographic
+factor by target engine while retaining TD22 as a separate unit-scope
+limitation. Validate Core and Timeline together at the integrated
+checkpoint, including actual active inventions, range transitions and
+simultaneous shortages. A focused upstream contribution is appropriate
+because the implementation only needs the national modifier and the
+upstream geographic damage function.
+[Shared calculation](../src/military/military.cpp) and [fixture](../tests/scripted_navy_tests.cpp)
+
 ## Scenario and save compatibility
 
-The consolidated engine uses scenario 193 and save 47. Its loader fixture
-rejects standalone scenario versions 184, 185, 187 and 190–192 and save versions
-45–46. Generate scenarios afresh when the engine or relevant deployed inputs
-change, including semantic changes to data that leave the layout unchanged.
+The qualified consolidated engine uses scenario 193 and save 47. The local
+research upkeep change uses scenario 194 and save 47. Scenario 194 extends
+the binary unit modifier records and places source commodity amounts at
+the start of the checksummed section. The save still stores the existing active
+research flags. The reconstructed baskets have no persistent fields. A new
+scenario is required and its checksum differs from 193 even when it contains
+no supply changes, so the ordinary checksum-checked loader does not accept a
+save tied to the older cache. The network full-state and diagnostics serialization paths
+include the source amounts in the local build. The generated parser gains a
+research supply binding. DataContainer still uses the existing scenario pools
+for unit modifiers with the updated C++ record size.
+
+The local loader fixture includes scenarios 193 and 194 and save versions
+45 and 46 among the rejected layouts. Generate scenarios afresh when the engine or
+relevant deployed inputs change, including semantic changes to data that
+leave the layout unchanged.
 Keep campaign saves with the compatible engine and scenario.
 [Format declarations](../src/gamestate/serialization.hpp#L193-L209) · [Loader fixture](../tests/scripted_navy_tests.cpp#L353-L409)
 
 **SCENARIO_CHECKSUM.** The BLAKE2b digest begins at `checksum_offset` and covers
-the DataContainer section of the scenario, including `blocking_prov`. The
-handwritten section precedes the offset and includes unit definitions and canal
-IDs. The normal save loader checks its version and the associated scenario
+the DataContainer section of the scenario, including `blocking_prov`.
+Scenario 194 also covers the research supply amounts immediately before it.
+Scenario 195 adds base unit definitions to that checksummed region. The
+handwritten section still precedes the offset and includes canal IDs. The normal save loader checks its version and the associated scenario
 checksum, independently of admission of a cache by scenario format. Different
 non-local handwritten fields can share a digest at the multiplayer handshake.
 Use identical scenario data for multiplayer. Session effects have no runtime

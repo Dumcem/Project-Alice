@@ -6,6 +6,8 @@
 #include "catch2/catch.hpp"
 #include "ai.hpp"
 #include "commands.hpp"
+#include "culture.hpp"
+#include "logistics.hpp"
 #include "effect_parsing.hpp"
 #include "effects.hpp"
 #include "events.hpp"
@@ -544,4 +546,165 @@ TEST_CASE("Scripted naval tooltips name the unit and destination without claimin
 		CHECK(label.find("$AMOUNT$") == std::string::npos);
 		CHECK(label.find("$TIME$") == std::string::npos);
 	}
+}
+
+
+namespace {
+
+dcon::invention_id parse_attrition_invention(scripted_navy_fixture& fixture, std::string_view input) {
+	auto& world = fixture.state->world;
+	auto invention = world.create_invention();
+	parsers::error_handler errors("national naval attrition fixture");
+	parsers::token_generator generator(input.data(), input.data() + input.size());
+	parsers::read_pending_invention(invention, generator, errors, fixture.context);
+	INFO(errors.accumulated_errors);
+	REQUIRE(errors.accumulated_errors.empty());
+	world.nation_resize_active_inventions(world.invention_size());
+	auto units = uint32_t(fixture.state->military_definitions.unit_base_definitions.size());
+	world.invention_resize_activate_unit(units);
+	world.nation_resize_unit_stats(units);
+	world.invention_resize_increase_building(economy::max_building_types);
+	world.nation_resize_unlocked_commodities(world.commodity_size());
+	return invention;
+}
+
+}
+
+TEST_CASE_METHOD(scripted_navy_fixture, "National research scales geographic attrition for the fleet controller", "[national_naval_attrition]") {
+	auto& world = state->world;
+	state->current_date = sys::date(1);
+	state->defines.alice_army_sea_transport_attrition = 5.0f;
+	std::array<dcon::invention_id, 4> inventions;
+	for(auto& invention : inventions) {
+		invention = parse_attrition_invention(*this, "effect = { naval_attrition = -0.10 } }");
+	}
+	auto key = compile("sub_unit = { type = test_cruiser value = 12 } }", scripted_slot::nation);
+	run(key, trigger::to_generic(recipient));
+	run(key, trigger::to_generic(occupier));
+	auto fleet = dcon::navy_id{ 0 };
+	auto other_fleet = dcon::navy_id{ 1 };
+	auto ship = (*world.navy_get_navy_membership(fleet).begin()).get_ship();
+	auto army = world.create_army();
+	world.army_set_controller_from_army_control(army, recipient);
+	constexpr auto offset = sys::national_mod_offsets::naval_attrition;
+
+	auto check_loss = [&](float monthly) {
+		ship.set_strength(1.0f);
+		CHECK(military::attrition_amount(*state, fleet) == Approx(monthly));
+		military::apply_daily_attrition(*state);
+		CHECK(ship.get_strength() == Approx(1.0f - monthly / float(sys::month_approx_days)));
+		CHECK(military::relative_monthly_attrition_amount(*state, army, sea) == Approx(0.05f));
+	};
+	check_loss(0.01f);
+	for(size_t i = 0; i < inventions.size(); ++i) {
+		culture::apply_invention(*state, recipient, inventions[i]);
+		float modifier = -0.10f * float(i + 1);
+		CHECK(world.nation_get_modifier_values(recipient, offset) == Approx(modifier));
+		check_loss(0.01f * (1.0f + modifier));
+		CHECK(military::attrition_amount(*state, other_fleet) == Approx(0.01f));
+	}
+	state->current_date = sys::date(1 + 2 * sys::month_approx_days);
+	check_loss(0.03f);
+	culture::remove_invention(*state, recipient, inventions.back());
+	sys::update_single_nation_modifiers(*state, recipient);
+	CHECK(world.nation_get_modifier_values(recipient, offset) == Approx(-0.30f));
+	check_loss(0.035f);
+	world.nation_set_modifier_values(recipient, offset, 0.5f);
+	check_loss(0.075f);
+
+	auto restored = std::make_unique<sys::state>();
+	std::vector<uint8_t> scenario(sys::sizeof_scenario_section(*state).total_size);
+	auto scenario_end = sys::write_scenario_section(scenario.data(), *state);
+	REQUIRE(sys::read_scenario_section(scenario.data(), scenario_end, *restored) == scenario_end);
+	std::vector<uint8_t> save(sys::sizeof_save_section(*state));
+	auto save_end = sys::write_save_section(save.data(), *state);
+	REQUIRE(sys::read_save_section(save.data(), save_end, *restored) == save_end);
+	restored->world.nation_resize_modifier_values(sys::national_mod_offsets::count);
+	sys::update_single_nation_modifiers(*restored, recipient);
+	CHECK(restored->world.nation_get_modifier_values(recipient, offset) == Approx(-0.30f));
+	CHECK(military::attrition_amount(*restored, fleet) == Approx(0.035f));
+}
+
+TEST_CASE_METHOD(scripted_navy_fixture, "Geographic protection preserves supply damage, guard rules and strength scaling", "[national_naval_attrition]") {
+	auto& world = state->world;
+	state->current_date = sys::date(5);
+	state->defines.naval_low_supply_damage_days_delay = 1;
+	state->defines.naval_low_supply_damage_min_str = 0.0f;
+	state->defines.naval_low_supply_damage_per_day = 0.5f;
+	state->defines.naval_low_supply_damage_supply_status = 0.75f;
+	world.nation_set_naval_supply_points(recipient, 10);
+	auto fuel = world.create_commodity();
+	context.map_of_commodity_names.emplace("fuel", fuel);
+	auto invention = parse_attrition_invention(*this,
+		"effect = { naval_attrition = -0.30 test_cruiser = { supply_cost = { fuel = 1 } } } }");
+	state->military_definitions.unit_base_definitions[cruiser].has_max_strength = true;
+	state->military_definitions.unit_base_definitions[cruiser].max_strength = 156.0f;
+	culture::apply_invention(*state, recipient, invention);
+	auto key = compile("sub_unit = { type = test_cruiser value = 12 } sub_unit = { type = test_transport value = 12 } }", scripted_slot::nation);
+	run(key, trigger::to_generic(recipient));
+	auto fleet = dcon::navy_id{ 0 };
+	auto other_fleet = dcon::navy_id{ 1 };
+	auto ship = (*world.navy_get_navy_membership(fleet).begin()).get_ship();
+	auto standard = (*world.navy_get_navy_membership(other_fleet).begin()).get_ship();
+	world.navy_resize_unit_supply_commodity_float_buffer_2(world.unit_supply_commodity_size());
+	world.navy_resize_unit_build_commodity_float_buffer_2(world.unit_build_commodity_size());
+	ship.set_last_required_supply_percent_base_cost(1.0f);
+	logistics::update_unit_commodity_satisfaction(*state, fleet);
+	logistics::update_unit_commodity_satisfaction(*state, other_fleet);
+	CHECK(ship.get_supply_satisfaction() == 0.0f);
+	CHECK(standard.get_supply_satisfaction() == 1.0f);
+
+	constexpr float shortage = 0.005f;
+	float geography = 0.007f / float(sys::month_approx_days);
+	auto check_loss = [&](float daily) {
+		ship.set_strength(1.0f);
+		CHECK(military::attrition_amount(*state, fleet) == Approx(daily * float(sys::month_approx_days)));
+		military::apply_daily_attrition(*state);
+		CHECK(ship.get_strength() == Approx(1.0f - daily));
+	};
+	check_loss(geography + shortage);
+	CHECK(standard.get_strength() == Approx(1.0f - geography));
+	CHECK(ship.get_strength() * military::unit_max_strength(*state, recipient, cruiser) == Approx(156.0f * (1.0f - geography - shortage)));
+
+	for(float modifier : { -1.0f, -1.25f }) {
+		world.nation_set_modifier_values(recipient, sys::national_mod_offsets::naval_attrition, modifier);
+		check_loss(shortage);
+	}
+	CHECK(military::will_recieve_attrition(*state, fleet));
+
+	world.nation_set_modifier_values(recipient, sys::national_mod_offsets::naval_attrition, -0.30f);
+	world.province_set_nation_from_province_control(port, recipient);
+	world.force_create_province_adjacency(port, sea, dcon::province_id{});
+	military::update_navies_outside_range(*state);
+	CHECK(world.navy_get_outside_naval_range_since(fleet) == sys::date{});
+	check_loss(shortage);
+	world.navy_set_location_from_navy_location(fleet, port);
+	military::update_navies_outside_range(*state);
+	CHECK(world.navy_get_outside_naval_range_since(fleet) == sys::date{});
+	check_loss(shortage);
+
+	world.force_create_navy_battle_participation(fleet, world.create_naval_battle());
+	check_loss(0.0f);
+
+	// A separate coastal destination is reachable from the port but is not protected by an accessible coast.
+	auto coastal_sea = world.create_province();
+	auto port_link = world.get_province_adjacency_by_province_pair(port, sea);
+	auto sea_link = world.force_create_province_adjacency(sea, coastal_sea, dcon::province_id{});
+	world.force_create_province_adjacency(coastal_sea, unowned, dcon::province_id{});
+	world.province_adjacency_set_distance(port_link, 10.0f);
+	world.province_adjacency_set_distance(sea_link, 10.0f);
+	world.province_resize_modifier_values(sys::provincial_mod_offsets::count);
+	world.province_set_building_level(port, scripted_naval_base, 1);
+	world.navy_set_location_from_navy_location(other_fleet, coastal_sea);
+	auto range = province::naval_range_distance(*state, port, coastal_sea, recipient);
+	REQUIRE(range.is_reachable);
+	REQUIRE(range.distance > 0.0f);
+	state->defines.supply_range = range.distance * 0.75f;
+	military::update_navies_outside_range(*state);
+	CHECK(world.navy_get_outside_naval_range_since(other_fleet) == state->current_date);
+	CHECK(military::attrition_amount(*state, other_fleet) == Approx(0.007f));
+	world.nation_set_modifier_values(recipient, sys::national_mod_offsets::supply_range, 0.5f);
+	military::update_navies_outside_range(*state);
+	CHECK(world.navy_get_outside_naval_range_since(other_fleet) == sys::date{});
+	CHECK(military::attrition_amount(*state, other_fleet) == 0.0f);
 }
