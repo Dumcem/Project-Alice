@@ -43,15 +43,18 @@ approved.
 
 ## Adopted runtime and qualified package
 
-The locally adopted checkpoint on 10 December 2026 is
-`8c207d3fb611f2feab76f079c339b78b63d86ced`, tagged `tgc-checkpoint-2026-12-10`.
+The checkpoint adopted on 10 December 2026 is
+`2937c7168f2fedbd24a434a9dd9f3b8ee0020e49`, tagged `tgc-checkpoint-2026-12-10`.
 Its official base is `a3006d9e8d229dc52877a5dd76a6cfab230a745d`.
 The qualified package is `2026-12-10-8c207d3f-win64-sse-runtime` in the
 local releases archive. It contains 713 files and 141 generated Lua bindings.
 Its manifest SHA-256 is
 `edcd6fe525bca6c6e622669fe2b92fb7df8171ef8469b50dad1fcd6448a1f811`.
 The tag identifies the technical commit. The branch also includes later
-documentation commits. Publication is on hold for commit identity review.
+documentation commits. The package was built from `8c207d3fb611f2feab76f079c339b78b63d86ced`. Its
+Git tree `ec0b0372c0891f898b660dfba9f1cbc1b3a24cc8` is identical to the
+commit targeted by the tag. The historical BUILD.json, checksum manifest
+and qualification receipts retain the original commit identity.
 The operational installation still uses the previous checkpoint.
 
 Scenario format 195 requires a new cache or an exact compatible fixture.
