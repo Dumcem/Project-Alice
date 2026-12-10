@@ -573,6 +573,30 @@ because the implementation only needs the national modifier and the
 upstream geographic damage function.
 [Shared calculation](../src/military/military.cpp) and [fixture](../tests/scripted_navy_tests.cpp)
 
+## Integrated Timeline candidate 02.12
+
+Tested engine revision `8c207d3fb611f2feab76f079c339b78b63d86ced` combines the local upkeep and maximum-strength
+commit `a77b2e522348802e210d9e785b18d851a24eaa52` with the separate
+national attrition commit. TGC revision `34641595232275acaaf3c0d7a8a47a61ebcfae4d` was deployed in independent
+offline Windows Sandbox sessions for Core and Timeline. Both scenario 195 files
+generated with zero errors and reached the responsive initial window. The
+adopted runtime remains `f126b642`.
+
+The isolated Release SSE x64 package has 713 files and 141 generated Lua
+bindings. Its SHA-256 manifest is
+`edcd6fe525bca6c6e622669fe2b92fb7df8171ef8469b50dad1fcd6448a1f811`. The two engine executables match 02.10. The launcher
+was built separately with the candidate serialization code. The archived
+`BUILD.json` and `SHA256SUMS.txt` record the exact inputs and dependencies.
+Engine/save section reconstruction remains covered by the same save 47 fixtures.
+
+Debug and Release each retain the 78 Catch2 cases, 2,434 assertions and 78 CTest
+results from the matching 02.10 binaries. The national replay passed 18,220
+assertions twice per configuration against the historical POP and regiment
+expectations. A separate Release fixture passed two cases and 80 assertions for
+the verified Timeline invention values, including the 0.55 geographic factor,
+its reconstruction and independent shortage damage.
+[TGC qualification matrix](https://github.com/Dumcem/The-Grand-Combo/blob/master/docs/deployment/runtime_lab_matrix.md#candidato-timeline-0212)
+
 ## Scenario and save compatibility
 
 The qualified consolidated engine uses scenario 193 and save 47. The local
