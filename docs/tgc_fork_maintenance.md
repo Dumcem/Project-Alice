@@ -175,7 +175,7 @@ The upstream CI column records results for the listed PR heads.
 | --- | --- | --- | --- |
 | [Construction limits #2363](https://github.com/schombert/Project-Alice/pull/2363) | `ac058895` | `1fd89dc0` | [Build Matrix](https://github.com/schombert/Project-Alice/actions/runs/48643878844) and [Build AppImage](https://github.com/schombert/Project-Alice/actions/runs/48643878679) require authorization. [Build Matrix](https://github.com/schombert/Project-Alice/actions/runs/46602633046) and [Build AppImage](https://github.com/schombert/Project-Alice/actions/runs/46602633040) passed for `1fd89dc0`. |
 | [Factory presence #2364](https://github.com/schombert/Project-Alice/pull/2364) | `4f5a62e5` | `4f5a62e5` | [Build Matrix](https://github.com/schombert/Project-Alice/actions/runs/46486111940) and [Build AppImage](https://github.com/schombert/Project-Alice/actions/runs/46486111965) require authorization |
-| [Scripted naval grants #2365](https://github.com/schombert/Project-Alice/pull/2365) | `730383d1` | `730383d1` | [Build Matrix](https://github.com/schombert/Project-Alice/actions/runs/46900452961) and [Build AppImage](https://github.com/schombert/Project-Alice/actions/runs/46900452990) require authorization |
+| [Scripted naval grants #2365](https://github.com/schombert/Project-Alice/pull/2365) | `88684e0f` | `730383d1` | [Build Matrix](https://github.com/schombert/Project-Alice/actions/runs/48743739984) and [Build AppImage](https://github.com/schombert/Project-Alice/actions/runs/48743739979) require authorization |
 | [Battle events #2366](https://github.com/schombert/Project-Alice/pull/2366) | `f3122382` | `f3122382` | [Build Matrix](https://github.com/schombert/Project-Alice/actions/runs/46849626784) and [Build AppImage](https://github.com/schombert/Project-Alice/actions/runs/46849626429) require authorization |
 | [Naval AI #2367](https://github.com/schombert/Project-Alice/pull/2367) | `f428a07c` | `c8e7acdb` | [Build Matrix](https://github.com/schombert/Project-Alice/actions/runs/48729203174) and [Build AppImage](https://github.com/schombert/Project-Alice/actions/runs/48729203056) require authorization. [Build Matrix](https://github.com/schombert/Project-Alice/actions/runs/47290657581) and [Build AppImage](https://github.com/schombert/Project-Alice/actions/runs/47290657566) passed for `c8e7acdb`. |
 
@@ -324,7 +324,13 @@ ordinary supply and attrition rules, and the new fleet participates in class-cap
 and supply totals. Fixture coverage includes occupation, delayed scopes,
 spawn and round-trip data, and scripted grants counting towards the construction
 cap. The standalone `730383d1` revision passed ten Catch2 cases with 377
-assertions and ten CTest cases in each Windows build. The [TGC upstream register](https://github.com/Dumcem/The-Grand-Combo/blob/master/docs/upstream_delta_register.md)
+assertions and ten CTest cases in each Windows build. At [`88684e0f`](https://github.com/Dumcem/Project-Alice/commit/88684e0f4d39e7c8eb25df5530fe8b48783ecb72)
+on upstream `b12907f5`, the grant implementation and fixtures match `730383d1`
+byte for byte. The only upstream code change guards a government tooltip.
+All twelve grant translations retain their placeholders and the Chinese
+catalogue preserves every upstream edit. This comparison reuses the earlier
+test results. The aligned head has no new local build or runtime results.
+The [TGC upstream register](https://github.com/Dumcem/The-Grand-Combo/blob/master/docs/upstream_delta_register.md)
 tracks the script-side guards and their disposition.
 [Engine implementation](../src/scripting/effects.cpp) · [Fixtures](../tests/scripted_navy_tests.cpp)
 
