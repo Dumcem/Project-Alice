@@ -41,6 +41,31 @@ upstream revision, build configuration, test results and checksums. Runtime adop
 Use the adopted checkpoint until a replacement is explicitly qualified and
 approved.
 
+The official base of `tgc` is [`b12907f5`](https://github.com/schombert/Project-Alice/commit/b12907f5635d4a386bd70678c6eef7a8f39b4383).
+Against `3addd42a` the only engine changes are the upstream
+[government tooltip guard](https://github.com/schombert/Project-Alice/pull/2369)
+and [Chinese catalogue edits](https://github.com/schombert/Project-Alice/pull/2368).
+The GUI header matches upstream. The catalogue differs by exactly
+`unit_naval_construction_limit` and `scripted_naval_unit`. The latter resolved
+the shared end-of-file insertion. The deprecated `unit_current_supply` is gone.
+The cap threshold correction and preference cache postdate the adopted build.
+Neither the new guard nor the translations change scenario or save data.
+
+MSVC 2022 and Ninja rebuilt `Alice`, `AliceIncremental` and `tests_project`
+incrementally on Windows x64. Debug and Release SSE each passed the 81 cases
+selected for [the consolidated branch](#naval-ai-selection) with 2,497 Catch2
+assertions and 81 CTest passes. This covers the integrated contracts including
+OOB repair, factory predicates, battle events, research, logistics, strength,
+attrition and serialization. Tooltip rendering was reviewed in source only.
+The [tested merge](https://github.com/Dumcem/Project-Alice/commit/2cdbc1e4303a7bb527e74c491527858fcc90dae7)
+has the following local SHA-256 digests. These development builds have no
+runtime package or scenario qualification.
+
+| Build | Alice | AliceIncremental | tests_project |
+| --- | --- | --- | --- |
+| Debug | `0046aae5c0ac26dcc8ecf1918d2f848d85597885492ae3620296275d20b55602` | `36ac1ad54441cfc99fd2378ae7c9c6ef72f7580f8a01e5e0bfca40439d1c7e24` | `455b5843e4bba92bffdc799375fb40bed4ecc60d98dee40652caf1838c97a6f9` |
+| Release SSE | `ecb54e5e09e46b5af1086c492fa94167b778e7d55453961a9f42b6970f5086f4` | `991746e687441e30948b29543d312eeb52055f0c0001b860ad15f56f925ec37c` | `1f92dc4dc4a8334cd30be5f9ec7eea5f54307aea76cbd9411150cf2004578189` |
+
 ## Adopted runtime and qualified package
 
 The checkpoint adopted on 10 December 2026 is
@@ -51,7 +76,7 @@ local releases archive. It contains 713 files and 141 generated Lua bindings.
 Its manifest SHA-256 is
 `edcd6fe525bca6c6e622669fe2b92fb7df8171ef8469b50dad1fcd6448a1f811`.
 The tag identifies the technical commit. The branch also includes later
-documentation commits. The package was built from `8c207d3fb611f2feab76f079c339b78b63d86ced`. Its
+engine and documentation commits. The package was built from `8c207d3fb611f2feab76f079c339b78b63d86ced`. Its
 Git tree `ec0b0372c0891f898b660dfba9f1cbc1b3a24cc8` is identical to the
 commit targeted by the tag. The historical BUILD.json, checksum manifest
 and qualification receipts retain the original commit identity.
@@ -168,7 +193,8 @@ corrections to `tgc` and rerun affected regressions. Keep locally validated fixe
 available while PRs are awaiting review, rejected, closed or otherwise unmerged.
 Assess upstream acceptance and local suitability separately.
 
-GitHub showed the five PRs open and ready for review on 4 December 2026.
+On 11 December 2026 GitHub reported all five PRs open, ready for review
+and mergeable against `b12907f5`.
 The upstream CI column records results for the listed PR heads.
 
 | Contribution | PR head | Revision in the adopted checkpoint | Upstream CI |
@@ -329,7 +355,11 @@ on upstream `b12907f5`, the grant implementation and fixtures match `730383d1`
 byte for byte. The only upstream code change guards a government tooltip.
 All twelve grant translations retain their placeholders and the Chinese
 catalogue preserves every upstream edit. This comparison reuses the earlier
-test results. The aligned head has no new local build or runtime results.
+standalone test results. The consolidated branch already contains
+`730383d1`. Integrating `b12907f5` reproduces the aligned grant code and
+translations without a second merge of #2365. The consolidated fixtures
+extend the obsolete scenario list through 194 and retain the combined
+195/47 layout. The integrated build does not qualify the standalone head.
 The [TGC upstream register](https://github.com/Dumcem/The-Grand-Combo/blob/master/docs/upstream_delta_register.md)
 tracks the script-side guards and their disposition.
 [Engine implementation](../src/scripting/effects.cpp) · [Fixtures](../tests/scripted_navy_tests.cpp)
@@ -446,7 +476,7 @@ tests.
 
 ### Research modifiers for military upkeep
 
-The adopted fork reads the unit definition's upkeep basket and scales its
+The base engine reads the unit definition's upkeep basket and scales its
 amounts for military consumption. The technology and invention unit parsers
 previously discarded nested supply cost groups. In Victoria II 3.04, such a
 group adds amounts by commodity and can introduce a commodity absent from the
@@ -521,10 +551,9 @@ exercise fully suppressed upkeep after loading. The floor is derived, so
 scenario 194, save 47, their payloads and checksum inputs stay the same as
 the 02.07 candidate.
 
-The integrated milestone should generate and load a fresh Core and Timeline
-cache from verified inputs, confirm the Timeline's motorization registry and
-demand, and check which diagnostics remain. The implementation is a local
-candidate pending that runtime qualification.
+The [integrated qualification](#integrated-timeline-candidate-0212) covers
+Core and Timeline generation and initial loading. Motorization demand
+measurements above come from the deterministic fixtures.
 
 The feature can benefit other mods and has no functional dependence on the
 fork's naval selector, order of battle or regiment-source fixes. It does use
@@ -595,10 +624,9 @@ limits before the next simulation step without applying the research
 change again to saved strength. Existing caches need regeneration and
 ordinary loading requires the corresponding scenario checksum.
 
-Requalify Core and Timeline from verified inputs. Check historical units
-and the four invention diagnostics, then validate the capacity and the
-first damage and repair cycle for an existing carrier in a controlled
-fixture. The independent upstream opportunity is a generic, moderate
+The integrated qualification covers generation and loading for both
+profiles. Capacity and the first damage and repair cycle of an existing
+carrier remain fixture-level evidence. The independent upstream opportunity is a generic, moderate
 engine change with dependencies in combat, POP accounting and
 serialization. Review it against the upstream logistics and prior
 naval AI work before preparing an independent contribution.
@@ -653,9 +681,9 @@ value.
 Scenario 195, save 47 and checksum inputs retain their 02.09 contracts.
 The 1966 semantic tooling may later describe the national geographic
 factor by target engine while retaining TD22 as a separate unit-scope
-limitation. Validate Core and Timeline together at the integrated
-checkpoint, including actual active inventions, range transitions and
-simultaneous shortages. A focused upstream contribution is appropriate
+limitation. The integrated qualification below includes a separate
+Timeline fixture. Range transitions and simultaneous shortages remain
+fixture-level evidence. A focused upstream contribution is appropriate
 because the implementation only needs the national modifier and the
 upstream geographic damage function.
 [Shared calculation](../src/military/military.cpp) and [fixture](../tests/scripted_navy_tests.cpp)
@@ -690,8 +718,9 @@ its reconstruction and independent shortage damage.
 
 ## Scenario and save compatibility
 
-The qualified consolidated engine uses scenario 193 and save 47. The local
-research upkeep change uses scenario 194 and save 47. Scenario 194 extends
+The consolidated branch and adopted checkpoint use scenario 195 and save 47.
+The installed checkpoint uses 193/47. The intermediate research upkeep
+build used 194/47. Scenario 194 extends
 the binary unit modifier records and places source commodity amounts at
 the start of the checksummed section. The save still stores the existing active
 research flags. The reconstructed baskets have no persistent fields. A new
