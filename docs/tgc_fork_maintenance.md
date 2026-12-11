@@ -213,6 +213,38 @@ contributions are tracked in the
 
 ## Engine contracts and regression evidence
 
+### Technology research and AI selection
+
+At the adopted checkpoint, [player commands](../src/gamestate/commands.cpp#L273-L305)
+and the [AI selector](../src/ai/ai_campaign.cpp#L117-L256) test the immediately
+preceding global technology ID only when its folder matches. Owning that
+technology suffices for the predecessor check even after a grant with earlier
+gaps. The comments about all previous technologies overstate the requirement
+(P3 documentation). A useful upstream clarification would include regression
+cases for interleaved folders, independent year gates and nonsequential grants.
+Recheck both callers if ordering or eligibility changes.
+
+The [August 2023 development log](https://github.com/schombert/Project-Alice/blob/b12907f5635d4a386bd70678c6eef7a8f39b4383/docs/Devlogs/2023-08/log_en.md#L7-L11)
+explains why evaluating bonuses helps with redesigned technology trees.
+No explicit declaration that `ai_chance` is obsolete was found. Alice parses
+it but ranks candidates independently. It combines effect types and unlocks,
+strategy and threat with a random multiplier divided by squared effective
+research cost. Leadership affordability gates eligibility. The selector
+does not price inventions, successors or the national usability of each bonus.
+
+**Decision for the adopted checkpoint (03.03–03.04).** Retain autonomous
+selection. Cost sensitivity helped in controlled comparisons and author
+guidance varied in usefulness. Evidence does not establish that consuming
+all script weights would improve campaigns. See the [TGC comparison](https://github.com/Dumcem/The-Grand-Combo/blob/master/docs/rebaseline_backlog.md#technology-research-ai)
+for the scope of the decision and conditions for reassessment. AI changes
+or upstream proposals would require stronger evidence and a separate decision.
+
+| Observation | Impact and reassessment |
+|---|---|
+| P2 coverage. [big_producer](../src/scripting/triggers.cpp#L4522-L4525) compares against false. | A positive test fails and its negation can succeed. This limits script comparisons, with no direct effect through unused research weights. Establish semantics and evaluation cost separately before relying on it or considering an upstream fix. |
+| P3 robustness. [Strategy selection](../src/ai/ai_campaign.cpp#L10-L51) divides by noncolonial province count and neighbour count without explicit zero guards. | Empty denominators may produce infinity or NaN. No campaign failure established. Recheck islands and exclusively colonial holdings if revisiting strategy. |
+| P3 theoretical. The selector multiplies nation index by technology ID value for the [random input](../src/common_types/prng.cpp#L8-L16). | Nation index zero would share one draw across candidates. Both TGC fixtures put REB there, uncivilized and without provinces, hence skipped. Reassess if indexing or eligibility changes. |
+
 ### Exhausted regiment source replacement
 
 OOB-03 fixes the damage update that previously tried to create a source
