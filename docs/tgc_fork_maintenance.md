@@ -89,11 +89,11 @@ The [TGC deployment guide](https://github.com/Dumcem/The-Grand-Combo/blob/master
 records the versions deployed in the separate operational root, their receipts
 and rollback. This qualification covers local startup and scenario loading.
 
-The consolidated branch includes the subsequent engine integration at
-[`0deda14d`](https://github.com/Dumcem/Project-Alice/commit/0deda14dfe3a87d0ea725d5d86e756c87c3d61c1)
-of the #2367 review revision `c8e7acdb`. Its build and fixture evidence is
-recorded under [naval AI selection](#naval-ai-selection). The operational
-package continues to use `f126b642`, which provides the earlier selector.
+The operational package at `f126b642` uses the earlier #2367 selector
+`4e58db27`. The adopted checkpoint `2937c716` includes `c8e7acdb` through
+[`0deda14d`](https://github.com/Dumcem/Project-Alice/commit/0deda14dfe3a87d0ea725d5d86e756c87c3d61c1).
+The consolidated branch adds the [national preference cache](#naval-ai-selection)
+after both checkpoints.
 
 ## Verified historical OOB candidate
 
@@ -177,10 +177,10 @@ The upstream CI column records results for the listed PR heads.
 | [Factory presence #2364](https://github.com/schombert/Project-Alice/pull/2364) | `4f5a62e5` | `4f5a62e5` | [Build Matrix](https://github.com/schombert/Project-Alice/actions/runs/46486111940) and [Build AppImage](https://github.com/schombert/Project-Alice/actions/runs/46486111965) require authorization |
 | [Scripted naval grants #2365](https://github.com/schombert/Project-Alice/pull/2365) | `730383d1` | `730383d1` | [Build Matrix](https://github.com/schombert/Project-Alice/actions/runs/46900452961) and [Build AppImage](https://github.com/schombert/Project-Alice/actions/runs/46900452990) require authorization |
 | [Battle events #2366](https://github.com/schombert/Project-Alice/pull/2366) | `f3122382` | `f3122382` | [Build Matrix](https://github.com/schombert/Project-Alice/actions/runs/46849626784) and [Build AppImage](https://github.com/schombert/Project-Alice/actions/runs/46849626429) require authorization |
-| [Naval AI #2367](https://github.com/schombert/Project-Alice/pull/2367) | `c8e7acdb` | `4e58db27` | [Build Matrix](https://github.com/schombert/Project-Alice/actions/runs/47290657581) and [Build AppImage](https://github.com/schombert/Project-Alice/actions/runs/47290657566) succeeded |
+| [Naval AI #2367](https://github.com/schombert/Project-Alice/pull/2367) | `f428a07c` | `c8e7acdb` | [Build Matrix](https://github.com/schombert/Project-Alice/actions/runs/48729203174) and [Build AppImage](https://github.com/schombert/Project-Alice/actions/runs/48729203056) require authorization. [Build Matrix](https://github.com/schombert/Project-Alice/actions/runs/47290657581) and [Build AppImage](https://github.com/schombert/Project-Alice/actions/runs/47290657566) passed for `c8e7acdb`. |
 
-The successful runs for the previous #2363 head and the current #2367 head
-cover compilation on Windows and Linux and Linux AppImage packaging. The
+The successful runs for the previous #2363 and #2367 heads cover
+compilation on Windows and Linux and Linux AppImage packaging. The
 reported Catch2 and CTest evidence is from local Windows builds. TGC script
 contributions are tracked in the
 [TGC upstream register](https://github.com/Dumcem/The-Grand-Combo/blob/master/docs/upstream_delta_register.md).
@@ -365,34 +365,72 @@ order. Port priority, national queue admission, budget and refit are preserved.
 The buildability choice precedes the selected class's budget check.
 [Official selector](https://github.com/schombert/Project-Alice/blob/a3006d9e8d229dc52877a5dd76a6cfab230a745d/src/ai/ai.cpp#L515-L650) · [Fork fixtures](../tests/naval_ai_tests.cpp)
 
-The #2367 review revision [`c8e7acdb`](https://github.com/Dumcem/Project-Alice/commit/c8e7acdb3001ad2f99a335b74b36624d381c6bb3)
-tries the preferred class first and searches fallback classes incrementally,
-using the minimum supply cost among unlocked classes for the category-level
-budget gate. On fallback, it lazily caches the maximum owned and controlled
-naval base levels for all ports and for domestic ports, only for the current
-nation and cycle. It re-reads activation, ownership, control and capital each
-cycle. The command still evaluates current queued orders and the available
-class slots when composed with #2363. Persistent class caching would require
-invalidation for scenarios, loads, scripted changes and disarmament expiry.
-[Review rationale](https://github.com/schombert/Project-Alice/pull/2367#discussion_r4796862252)
+The [selector](../src/ai/ai.cpp#L514) in [#2367](https://github.com/schombert/Project-Alice/pull/2367)
+at `f428a07c` separates national preferences from live construction. The
+[derived cache](../src/military/military_state_containers.hpp) belongs to one
+game state, outside both serialization sections. One scan per construction pass
+checks the naval IDs, categories, base hulls and supply costs. A change discards
+all preferences, even for equal-sized definition tables. National hull modifiers
+do not participate in the construction ranking.
 
-With three classes and 24 ports, the review's operation model found 1 to 1
-eligibility checks when the preferred class could use the first port, 49 to 25
-with two classes requiring higher bases, 72 to 24 with every class requiring
-higher bases,
-and 25 to 26 when the preferred class was capped and a better fallback followed
-another buildable one. If all classes hit their caps the bound stayed 72 checks.
-Fallback can additionally read the 24 port levels. These are counts of operations.
+For each eligible nation, combine default-active classes with the current
+activation bits of non-default naval classes. Rebuild preferences on a changed
+mask. An empty mask has no winners. Identical inputs remain valid across nation
+reuse. A hook on research alone would miss other writers. Scenario setup and
+[load-time reconstruction](../src/gamestate/system_state.cpp) populate derived
+effects. [Technology and invention](../src/culture/culture.cpp) application and
+removal, including [scripted changes](../src/scripting/effects.cpp), can set or
+clear activations. [Nation initialization](../src/nations/nations.cpp) can copy
+them. The generated Lua binding exposes `alice_nation_set_active_unit` directly
+and [`alice_get_unit_stats`](../src/gamestate/lua_alice_api.cpp) exposes mutable
+base stats. Read-time validation covers these paths without changing the writers.
+[Base hull and caching](https://github.com/schombert/Project-Alice/pull/2367#discussion_r4819028771) · [Reply](https://github.com/schombert/Project-Alice/pull/2367#discussion_r4884094289)
 
-| Scope and revision | Windows configuration | Deterministic evidence |
+Skip player-controlled or disarmed nations and nations with a naval queue.
+Try the preferred type, then search alternatives incrementally only if no site
+accepts it. The first fallback can compute maximum controlled, owned coastal
+base levels, separately for all and domestic sites, for that nation and pass.
+Ports retain priority by capital distance and then province ID. Capital,
+ownership, control, base levels and current class slots stay live.
+Reaching the #2363 cap mid-cycle stops orders for the chosen class.
+
+Transport capacity and the ten-ship minimum use their existing thresholds.
+Their entry conditions already imply demand, and both charge the actual type
+after enqueueing. Light and heavy budgets still split by unlocked categories.
+The cheapest unlocked combat type bounds every possible winner from below.
+If its cost exceeds the allocation, no order can fit. Otherwise the winner
+must pass its own cost check before each order. An unaffordable buildable
+winner leaves the category idle even if a cheaper alternative is legal.
+[Supply check](https://github.com/schombert/Project-Alice/pull/2367#discussion_r4819021640) · [Reply](https://github.com/schombert/Project-Alice/pull/2367#discussion_r4884093410)
+
+Deterministic operation models give the following bounds and examples.
+
+* For 100 eligible nations over 12 passes, use two default types and one
+  non-default type initially unlocked for all in one category. Disable the
+  third for one nation after pass six. Preference ranking takes 101 rebuilds
+  and 201 hull comparisons, versus 1,200 scans and 2,394 comparisons at
+  `c8e7acdb`. The new path performs 12 shared scans, compares ratings once
+  per pass and reads 1,200 activation bits. Cache hits still check the mask.
+  Fallback can scan the naval types once per blocked category. One port
+  scan per nation and pass suffices for the level bounds.
+* For three classes in descending hull order at three eligible sites, enumerate
+  all eight unlock masks, costs {1, 3, 6} and available slots {0, 1, 3}
+  independently per class. Use transport target gaps in tripled supply or ships
+  {1, 2, 3, 4, 5, 6, 10} and light or heavy budgets {−1, 0, 1, 2, 3, 4, 5, 6, 10.5}.
+  The previous, combat-only and unguarded searches agree on type, count and
+  charge in all 186,624 cases. The first two make 355,100 command probes each.
+  The last makes 427,500. With three capped classes all over budget at 24 otherwise
+  eligible ports, the guard avoids 72 probes. Counts do not measure elapsed time.
+
+| Scope and revision | Windows configuration | Deterministic evidence per build |
 | --- | --- | --- |
-| Standalone `c8e7acdb` | Debug x64 and Release SSE | Per build, 11 Catch2 cases with 184 assertions and 20 CTest. Includes 24 ID permutations and a repeated cycle after changes in activation, base level, control, capital and ownership. |
-| `c8e7acdb` applied to the local composition `64237f527bf21aa208e711cf6cf2caa74775e037` with #2363 `1fd89dc0` | Release SSE | 10 Catch2 cases with 168 assertions and 10 CTest. Port cap, fallback and accepted orders are checked together. |
-| Consolidated [`0deda14d`](https://github.com/Dumcem/Project-Alice/commit/0deda14dfe3a87d0ea725d5d86e756c87c3d61c1) | Debug x64 and Release SSE | Per build, 48 Catch2 cases with 1,376 assertions and 48 CTest, including interactions among all five engine contributions. Formats stay at scenario 193 and save 47. |
+| Standalone [`f428a07c`](https://github.com/Dumcem/Project-Alice/commit/f428a07c3ba8bd9966fb5abac879fd04181100a8) | Debug x64 and Release SSE | 13 Catch2 cases with 215 assertions and 22 selected CTest cases. Includes 24 ID permutations, technology and invention reconstruction, cold and warm choices, nation creation, base versus national hull, changes of activation, costs and ports, and both preferred and fallback budget failures. |
+| Consolidated [`ba4e9472`](https://github.com/Dumcem/Project-Alice/commit/ba4e9472a670dff574e3415495c378b964c198e2) on `7138ea65` | Debug x64 and Release SSE | 81 Catch2 cases with 2,497 assertions and 81 selected CTest cases. Includes #2363 `ac058895` via patch-equivalent `8d3136b7`, level-zero ports with minima 0 and −1, capacity loss and recovery, mid-cycle saturation, scripted grants and the other consolidated engine regressions. |
 
-The standalone selector preserves scenario 184 and save 45. The isolated cap
-composition uses scenario 192 and save 45. The #2362 global supply penalty
-affects fleet supply and reinforcement.
+MSVC 2022 and Ninja built `Alice`, `AliceIncremental` and `tests_project`.
+Scenario and save versions remain 184/45 standalone and 195/47 consolidated.
+These are fixture results, without scenario generation or campaign runs.
+The #2362 global supply penalty affects fleet supply and reinforcement.
 A fixture with 36 used points out of 30 and factor 0.8 confirms fallback for
 the tenth transport and preservation of the combat budget. Fleet variety,
 carrier roles, attrition and disbanding through a campaign and comparative naval
