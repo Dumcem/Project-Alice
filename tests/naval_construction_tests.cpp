@@ -348,6 +348,38 @@ TEST_CASE_METHOD(naval_construction_fixture, "AI falls back when the preferred c
 	CHECK(military::get_naval_construction_limit(*state, owner, other_type).used == 3);
 }
 
+TEST_CASE_METHOD(naval_construction_fixture, "AI rechecks class slots at level-zero ports after ownership changes", "[naval_ai_limit_composition]") {
+	auto home = add_port(owner, 0);
+	auto extra = add_port(owner, 0);
+	state->world.nation_set_capital(owner, home);
+	state->world.nation_set_naval_supply_points(owner, 100);
+	auto& defs = state->military_definitions.unit_base_definitions;
+	defs[ship_type].defence_or_hull = 10.f;
+	defs[other_type].defence_or_hull = 5.f;
+	SECTION("Zero minimum") {
+		defs[ship_type].min_port_level = defs[other_type].min_port_level = 0;
+	}
+	SECTION("Negative minimum") {
+		defs[ship_type].min_port_level = defs[other_type].min_port_level = -1;
+	}
+	add_ship(owner, ship_type);
+	auto check_cycle = [&](dcon::unit_type_id expected) {
+		ai::build_ships(*state);
+		auto orders = state->world.nation_get_province_naval_construction(owner);
+		REQUIRE(orders.end() - orders.begin() == 1);
+		auto order = *orders.begin();
+		CHECK(order.get_type() == expected);
+		CHECK(order.get_province().id == home);
+		CHECK_FALSE(command::can_start_naval_unit_construction(*state, owner, home, ship_type));
+		state->world.delete_province_naval_construction(order.id);
+	};
+	check_cycle(ship_type);
+	state->world.province_set_nation_from_province_ownership(extra, other);
+	check_cycle(other_type);
+	state->world.province_set_nation_from_province_ownership(extra, owner);
+	check_cycle(ship_type);
+}
+
 TEST_CASE_METHOD(naval_construction_fixture, "A mid-cycle cap preserves one class per category and charges accepted orders only", "[naval_ai_limit_composition]") {
 	auto home = add_port(owner, 2);
 	add_port(owner, 2);
