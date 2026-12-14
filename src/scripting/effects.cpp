@@ -1,3 +1,4 @@
+#include "calendar_safety.hpp"
 #include "effects.hpp"
 #include "battle_event_scope.hpp"
 #include "system_state.hpp"
@@ -3598,7 +3599,7 @@ uint32_t ef_relation_from_province(EFFECT_PARAMTERS) {
 }
 uint32_t ef_add_province_modifier(EFFECT_PARAMTERS) {
 	sys::add_modifier_to_province(ws, trigger::to_prov(primary_slot), trigger::payload(tval[1]).mod_id,
-			ws.current_date + trigger::payload(tval[2]).signed_value);
+			sys::modifier_expiration(ws.current_date, trigger::payload(tval[2]).signed_value));
 	return 0;
 }
 uint32_t ef_add_province_modifier_no_duration(EFFECT_PARAMTERS) {
@@ -3607,7 +3608,7 @@ uint32_t ef_add_province_modifier_no_duration(EFFECT_PARAMTERS) {
 }
 uint32_t ef_add_province_modifier_state(EFFECT_PARAMTERS) {
 	province::for_each_province_in_state_instance(ws, trigger::to_state(primary_slot), [&](dcon::province_id p) {
-		sys::add_modifier_to_province(ws, p, trigger::payload(tval[1]).mod_id, ws.current_date + trigger::payload(tval[2]).signed_value);
+		sys::add_modifier_to_province(ws, p, trigger::payload(tval[1]).mod_id, sys::modifier_expiration(ws.current_date, trigger::payload(tval[2]).signed_value));
 	});
 	return 0;
 }
@@ -3619,7 +3620,7 @@ uint32_t ef_add_province_modifier_state_no_duration(EFFECT_PARAMTERS) {
 }
 uint32_t ef_add_country_modifier(EFFECT_PARAMTERS) {
 	sys::add_modifier_to_nation(ws, trigger::to_nation(primary_slot), trigger::payload(tval[1]).mod_id,
-			ws.current_date + trigger::payload(tval[2]).signed_value);
+			sys::modifier_expiration(ws.current_date, trigger::payload(tval[2]).signed_value));
 	return 0;
 }
 uint32_t ef_add_country_modifier_no_duration(EFFECT_PARAMTERS) {

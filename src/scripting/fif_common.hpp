@@ -1,4 +1,5 @@
 #pragma once
+#include "campaign_end.hpp"
 #include "dcon_generated_ids.hpp"
 #include "fif.hpp"
 #include "politics.hpp"
@@ -972,7 +973,7 @@ inline int32_t* f_is_bankrupt_debtor_to_b(fif::state_stack& s, int32_t* p, fif::
 }
 inline bool f_global_flag_set(sys::state* state, int32_t s_index) {
 	dcon::global_flag_id s{ dcon::global_flag_id::value_base_t(s_index) };
-	return state->national_definitions.is_global_flag_variable_set(s);
+	return event::test_global_flag(*state, s);
 }
 inline int32_t* f_global_flag_set_b(fif::state_stack& s, int32_t* p, fif::environment* e) {
 	if(fif::typechecking_mode(e->mode)) {

@@ -215,6 +215,42 @@ contributions are tracked in the
 
 ### Technology research and AI selection
 
+**Development cost and forecast contract (04.06).** The adopted checkpoint
+and [upstream](https://github.com/schombert/Project-Alice/blob/b12907f5635d4a386bd70678c6eef7a8f39b4383/src/culture/culture.cpp#L1058)
+can reduce a paid technology to zero and then credit points at completion.
+For an 1836 technology with a span of 150 this starts in 1986 and 1987
+respectively. The local [cost functions](../src/culture/culture.cpp#L1044)
+bound the year factor to [0, 1] and apply a one-point minimum to each paid
+channel after category and subject adjustments. Nominal zero stays free.
+Ordinary floating-point costs above the floor retain Alice's evaluation
+order. A nonpositive or nonfinite span or category divisor disables that
+adjustment. A negative or nonfinite subject factor is treated as neutral.
+
+Static inspection of the local Victoria II 3.04 v2game.exe (SHA-256
+`62d48c204364dd706584777c2e2b3c7ab3c5f1dd0170872554943575d53d6648`)
+traces TECH_YEAR_SPAN and TECH_FACTOR_VASSAL to offsets 0xBC and 0xC0
+at VA 0x42F009–0x42F068. The RP calculation divides by the category
+factor at 0x57A514–0x57A523, caps the year discount at 1000 thousandths
+at 0x57A5D2, applies subject relief at 0x57A643 and enforces 1000
+thousandths before integer conversion at 0x57A65B–0x57A67E. Applying the
+floor to paid LP and exempting zero channels are Alice decisions.
+
+The [forecast](../src/nations/nations.cpp#L1251) assumes constant income
+and bonuses, with no intervening spending. It checks both balances using
+each candidate year's cost. Daily RP arrive before research. Monthly LP
+arrive on day 3 after research and are usable on day 4. A bounded search
+returns the next check or an estimated date. Insufficient income even at
+the minimum, invalid data or an earlier scenario end can preclude an
+estimate. Completion beyond calendar capacity has its own status.
+Long-range estimates approximate repeated float additions. Leader hiring,
+events, changing income and future subject bonuses can move the date.
+
+The forecast is transient. Existing research uses the new costs at the next
+check. Old credits are not reversed. Use matching engine builds in
+multiplayer because the scenario digest cannot identify this rules change.
+The [research_cost fixture](../tests/research_cost_tests.cpp) exercises
+both resources and AI eligibility alongside the calendar tests.
+
 At the adopted checkpoint, [player commands](../src/gamestate/commands.cpp#L273-L305)
 and the [AI selector](../src/ai/ai_campaign.cpp#L117-L256) test the immediately
 preceding global technology ID only when its folder matches. Owning that
@@ -802,3 +838,150 @@ preservation unverified. The standalone #2365 and #2366 heads use scenario/save
 187/46 and 191/45 respectively. Keep the compatibility question scoped to the
 affected standalone revisions.
 [Upstream schema change](https://github.com/schombert/Project-Alice/compare/ed7941d2...a3006d9e)
+
+## Relative calendar and timed modifiers
+
+Campaign limits are absolute dates. The simulation date is a one-based
+16-bit offset from the scenario start. Zero is reserved. The last possible
+day is start plus 65,534 days, for example 2015-06-05 for a start of
+1836-01-01. That is 65,534 elapsed days and 65,535 representable dates.
+From 1976-01-01, the remaining interval is 14,400 elapsed days or 14,401
+dates including both endpoints. The configured end is exclusive and is still displayed at an
+ordinary ending. If the configured end is beyond the relative calendar,
+the last valid day can be processed. Further ticks leave that date and the
+in-game menu available for saving. The GUI identifies the engine limit,
+and headless runs stop instead of retrying a blocked day. Loading a save
+at the limit derives the same stop from its date. The load-time repair
+of stale unit arrivals also leaves them alone when no next date exists.
+
+Timed national and provincial modifiers calculate their expiry in wider
+arithmetic. An expiry after the last valid date is stored as that date.
+The removal condition is strictly earlier than the current date, so an
+expiry at or beyond the last date stays active through the last playable
+day. The display describes that lifetime without showing a guessed
+expiry. Zero still denotes an explicitly permanent modifier. Renewal
+still keeps the later finite expiry and a permanent modifier takes
+precedence. Script durations above 32,767 days produce a compiler error
+before narrowing to the existing signed operand. Existing saved values
+remain in the same format, including any previously wrapped expiry.
+The game does not attempt to infer and repair the original date of an
+already wrapped modifier.
+
+Calendar stopping and modifier expiry do not qualify other date consumers.
+The following risks apply when the relevant operation occurs sufficiently
+close to the physical boundary.
+
+| Consumer | Evidence | Risk and retest |
+|---|---|---|
+| Deferred events | `scripting/effects.cpp` adds a delay to the current date before scheduling. TGC `events/ASTFlavor.txt` contains delays of 9,650 days. | High near the boundary. An overflowing dispatch may run early. This delay could overflow from 1989-01-03 with the 1836 start if scheduled that late. Test each event queue with an intended date after the last valid day. |
+| Event timeouts | `scripting/events.cpp` and `gui/gui_event.cpp` add the response period to the issue date | High near the boundary. At the default 30 days this can start on 2015-05-07 for TGC. Marked campaign recap options use elapsed-day checks in development. Validate ordinary GUI and default-choice handling together. |
+| Diplomatic request timeouts | `gamestate/diplomatic_messages.cpp` and the request GUI add `alice_message_expiration_days` to the message date | Medium near the boundary. At the default 15 days a request may be declined prematurely from 2015-05-22 for the 1836 start. Test expiry, available responses and the displayed date together. |
+| Elections, influence sanctions and peace terms | `culture/politics.cpp`, `gamestate/commands.cpp` and `military/military.cpp` construct deadlines | Medium to high near the boundary. A wrapped deadline can prematurely end the effect. Test each comparison at the limit, including disarmament, reparations, treaties and truces. |
+| Bankruptcy state | `economy/economy.cpp` maintains a separate bankruptcy deadline in addition to the corrected modifiers | Medium near the boundary. Validate the banking rules and budget UI along with that deadline. |
+| Movement and arrivals | `military/military.cpp` calculates travel and scheduled arrivals | High near the boundary. An arrival beyond capacity should stay pending. Validate the route, queue and arrival checks separately. |
+
+The dates above are arithmetic thresholds. They do not establish that the
+corresponding operation can be triggered then. With the 1836 start, the TGC
+modifier durations of 23,725 and 14,600 days could already overflow from
+1950-06-22 and 1975-06-16 respectively. The wider expiry calculation covers
+those durations. The reviewed remaining fixed delays did not reveal a new
+blocker by 1976. Travel and other variable delays need their own checks.
+
+The `[calendar]` tests exercise the calculation with 1836, 1900 and 2000
+starts, round-trip a save section, and dispatch queued tick commands in
+host and client modes in process. They also call the headless loop on the
+loaded date at capacity. Session transport, GUI interaction and complete
+scenario and save files remain outside this verification.
+
+## Optional national event conclusion (development)
+
+Use `has_global_flag = alice_single_player` inside the Project Alice branch
+of a free national event trigger. The interpreter and FIF read the active
+session mode on every check. The stored flag bit has no authority for this
+reserved name. Keep the eligibility window, acknowledgement, pending lock
+and alternative engine gates in script. Free events without MTTH run on
+their usual 32-day scan schedule. An older binary sees an unset flag.
+
+Use a safe first option and name the second `alice_offer_end_game`.
+Localize that key for the ordinary close action. Both scripted options
+should only release the pending lock. In single player the second button
+toggles a separate confirmation row. Its index is never sent as a script
+choice. Only that UI action can enter the final scene. The simulation
+lock protects the recipient, pending event identity, timeout, command
+queue and mode checks. If commands are queued, retry after processing.
+The second option executes before the native transition, so mods must
+avoid gameplay effects there. Save through the ordinary menu beforehand.
+The final scene displays the current year, uses the current player and
+scores and offers exit. Confirmation itself is transient.
+
+A free offer restored in multiplayer stays hidden and follows the
+ordinary first-choice timeout. Manual offers retain ordinary close
+actions. An old automatic preference cannot silently consume the offer.
+The two marked national event paths compare elapsed days for timeout
+even at calendar capacity. Other event queues retain their existing rules.
+
+Scenario 195 and save 47 retain their layouts. Rebuild the scenario
+after changing event keys or gates. Use matching binaries and data on
+all peers. The scenario digest cannot establish equal runtime logic.
+The [native fixture](../tests/campaign_end_tests.cpp) exercises the parser,
+event scan, save section, prompt and scene transition in process.
+Rendering, physical input and network transport require separate checks.
+The in-process TGC fixture separately exercised both profiles with 38
+assertions. The adopted checkpoint predates these development changes.
+
+### Integrated candidate 04.10
+
+The isolated candidate commit `3c0f90c2d1594ef60454863f76219aba7cc5c5df`
+has tree `c23d68d9c2dab84e5f9d23018aa84a4ebb7f1af3` on `8058dc80`.
+The adopted checkpoint remains `2937c7168f2fedbd24a434a9dd9f3b8ee0020e49`.
+The local project archive `Q0410` contains the incremental bundle, raw
+source hashes, build log, test selectors, case lists and results. Debug
+and Windows x64 Release SSE each passed the same 87 Catch2 cases with
+2,809 assertions and 87 CTest passes. The selection includes calendar,
+modifier expiry, costs and forecasts, recap interaction, host/client
+predicates, serialization and the consolidated combat, AI, logistics,
+factory, historical OOB and strength regressions.
+
+Ninja built Alice, AliceIncremental, AliceExtra, launch_alice and
+tests_project. The runtime package in `Q0410/candidate` includes the
+launcher, incremental engine, 141 Lua bindings and app-local dependencies.
+The SHA-256 of SHA256SUMS.txt is
+`8c9a432a7a8d5bb54a544e30649ffe0aae85a1855e0e74dbaa50050b321fff1b`.
+Both Alice.exe and AliceSSE.exe have SHA-256
+`31b524cc7d465bd15cd287fea868d1cc003364bd4555c6af0e024a0b0b47526d`.
+The launcher has SHA-256
+`2e6076d9c2960a225f4b31ea55843b2797aad8a168cf442d7a65005f5eeca990`.
+The candidate excludes Alice512.exe. Single player can attempt that
+variant first on AVX-512, then uses AliceSSE.exe without AVX2 or
+Alice.exe by default. Host and join request AliceSSE.exe directly.
+Keep other variants out of the launch directory and executable search
+path. Process selection and network transport require separate observations.
+[Integrated qualification matrix](https://github.com/Dumcem/The-Grand-Combo/blob/master/docs/deployment/runtime_lab_matrix.md#qualificazione-finale-del-mandato-04)
+
+Both assembled profiles generated new format 195 scenarios and loaded
+them successfully. The Timeline launcher started Alice.exe. The English
+recaps and confirmation led to the native results with unchanged player
+scores. Format 47 restored a pending automatic event without transient
+confirmation. The military score changed from 252 to 209 upon reopening
+the synthetic UK save and was back at 252 by March 6. Compare derived
+statistics before and after reload and the first tick in a controlled
+fixture before attributing this to the candidate. The player panel
+displays rank, while the great-power grid follows great_nations order.
+
+The Italian launcher does not imply Italian gameplay support. The
+it-IT directory lacks the locale.txt consumed during locale registration
+in system_state.cpp. Confirm fallback and CSV mapping before enabling it.
+Default spoiler settings expose immediate flag changes in the English
+recap. The 1976 title overlaps icons on the tested display. Review
+spacing and the effect description independently from event behavior.
+No real host/client transport was tested in the offline guest.
+
+The ordinary Timeline save picker reopened limit.bin dated 5 June 2015.
+Calendar limit persisted through Play and a resume attempt, followed
+by exit 0 in tgc0410-timeline-limit. This covers the terminal stop only.
+TGC 04.11.2 passed manual recap and continuation on Loader in 1976.
+The Victoria II 3.04 decision and continuation in 1936 remain pending.
+Both deployed Alice profiles retain the qualified recap scripts. At
+adoption, regenerate the scenarios with the corrected localisation CSV
+and verify the package and launcher against the selected revision.
+The adopted checkpoint remains 2937c7168f2fedbd24a434a9dd9f3b8ee0020e49.

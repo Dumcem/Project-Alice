@@ -1,3 +1,4 @@
+#include "campaign_end.hpp"
 #include <algorithm>
 #include "events.hpp"
 #include "battle_event_scope.hpp"
@@ -723,7 +724,7 @@ void update_events(sys::state& state) {
 	}
 
 	for(auto i = state.pending_n_event.size(); i-- > 0;) {
-		if(state.pending_n_event[i].date + (int32_t)state.defines.alice_event_taken_auto_days <= state.current_date) { // expired
+		if(event::national_event_expired(state, state.pending_n_event[i])) { // expired
 			auto& opt = state.world.national_event_get_options(state.pending_n_event[i].e);
 
 			if(opt[0].effect) {
@@ -741,7 +742,7 @@ void update_events(sys::state& state) {
 	}
 
 	for(auto i = state.pending_f_n_event.size(); i-- > 0;) {
-		if(state.pending_f_n_event[i].date + (int32_t)state.defines.alice_event_taken_auto_days <= state.current_date) { // expired
+		if(event::national_event_expired(state, state.pending_f_n_event[i])) { // expired
 			auto& opt = state.world.free_national_event_get_options(state.pending_f_n_event[i].e);
 
 			if(opt[0].effect) {

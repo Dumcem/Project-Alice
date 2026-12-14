@@ -1,3 +1,4 @@
+#include "calendar_safety.hpp"
 #ifndef UNICODE
 #define UNICODE
 #endif
@@ -189,9 +190,12 @@ int WINAPI wWinMain(HINSTANCE /*hInstance*/, HINSTANCE /*hPrevInstance*/, LPWSTR
 
 			game_state.single_game_tick();
 			for(int i = 0; i < 1000; i++) {
+				auto next = game_state.current_date;
+				if(sys::advance_calendar_day(next, game_state.start_date, game_state.end_date) != sys::calendar_step::playable)
+					break;
 				economy::update_employment(game_state, false, 1.f);
 				economy::daily_update(game_state, false, 1.f, 0);
-				game_state.current_date += 1;
+				game_state.current_date = next;
 			}
 			network::finish(game_state, true);
 		}

@@ -1,4 +1,5 @@
 #pragma once
+#include "calendar_safety.hpp"
 // -headless -years N: runs N game years with no speed cap, prints seconds per game year, and with -dump DIR
 // writes monthly CSVs (nations.csv, prices.csv, provinces.csv) on the 1st of each month.
 #include <chrono>
@@ -87,7 +88,14 @@ inline void run(sys::state& state, int years, std::string const& dump_dir) {
 	auto t_year = t_start;
 	while(years > 0) {
 		command::execute_pending_commands(state);
+		const auto previous_date = state.current_date;
 		state.single_game_tick();
+		if(state.current_date == previous_date || !sys::is_playable_date(state.current_date, state.start_date, state.end_date)) {
+			printf("HEADLESS stopped at %s (%s)\n", ymd_of(state).c_str(),
+					sys::calendar_capacity_stop(state.current_date, state.start_date, state.end_date)
+							? "calendar capacity" : "configured end");
+			break;
+		}
 		auto ymd = state.current_date.to_ymd(state.start_date);
 		if(ymd.day == 1 && nations_csv) {
 			dump_month(state, nations_csv, prices_csv, provinces_csv, ymd_str(ymd));

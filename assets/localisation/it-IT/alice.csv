@@ -1198,3 +1198,20 @@ alice_pnt_dominant_ideology;?YIdeologia dominante:?! $x$
 ledger_ppp_gdp;PIL(PPA)
 ledger_ppp_gdp_per_capita;PIL (PPP) per 1 milione di persone
 scripted_naval_unit;Crea $unit$ in $where$ se la destinazione e il destinatario sono validi
+alice_calendar_limit;Limite calendario
+alice_calendar_stopped;Il tempo si è fermato al limite del calendario del motore. Puoi salvare dal menu di gioco.
+alice_calendar_last_date;Ultima data valida: $date$
+alice_modifier_calendar_limit;Resta attivo fino all’ultima data rappresentabile inclusa.
+alice_add_modifier_until_calendar_limit;Ottiene $text$ fino all’ultima data rappresentabile inclusa.
+alice_o_add_modifier_until_calendar_limit;Il proprietario della provincia ottiene $text$ fino all’ultima data rappresentabile inclusa.
+alice_research_next;$tech$ potrebbe concludersi alla prossima verifica della ricerca.
+alice_research_unknown;Data di completamento di $tech$ non stimabile con attendibilità.
+alice_research_beyond;Il completamento previsto di $tech$ supera il limite del calendario.
+alice_research_rp;Punti ricerca: $invested$ / $cost$
+alice_research_lp;Punti leadership: $invested$ / $cost$
+alice_research_both;Costo: $x$ punti ricerca e $y$ punti leadership.
+alice_research_floor;Il costo minimo è di un punto per ogni risorsa richiesta.
+alice_end_review;Concludi la partita…
+alice_end_cancel;Annulla e torna al riepilogo
+alice_end_confirm;Conferma e mostra i risultati finali
+alice_end_explanation;La partita terminerà e vedrai la classifica finale. Se vuoi riprendere in seguito, salva dal menu di gioco prima di confermare.

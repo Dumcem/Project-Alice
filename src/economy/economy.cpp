@@ -1,3 +1,4 @@
+#include "calendar_safety.hpp"
 #include "economy.hpp"
 #include "economy_government.hpp"
 #include "economy_stats.hpp"
@@ -6760,8 +6761,10 @@ void go_bankrupt(sys::state& state, dcon::nation_id n) {
 	// RESET MONEY: POTENTIAL MERGE CONFLICT WITH SNEAKBUG'S FUTURE CHANGES
 	state.world.nation_set_treasury(n, 0.f);
 
-	sys::add_modifier_to_nation(state, n, state.national_definitions.in_bankrupcy, state.current_date + int32_t(state.defines.bankrupcy_duration * 365));
-	sys::add_modifier_to_nation(state, n, state.national_definitions.bad_debter, state.current_date + int32_t(state.defines.bankruptcy_external_loan_years * 365));
+	sys::add_modifier_to_nation(state, n, state.national_definitions.in_bankrupcy,
+			sys::modifier_expiration(state.current_date, int32_t(state.defines.bankrupcy_duration * 365)));
+	sys::add_modifier_to_nation(state, n, state.national_definitions.bad_debter,
+			sys::modifier_expiration(state.current_date, int32_t(state.defines.bankruptcy_external_loan_years * 365)));
 
 	state.world.nation_set_local_loan(n, 0.0f);
 	state.world.nation_set_is_debt_spending(n, false);

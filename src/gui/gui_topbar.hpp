@@ -1,4 +1,5 @@
 #pragma once
+#include "calendar_safety.hpp"
 
 #include "demographics.hpp"
 #include "gui_element_types.hpp"
@@ -1140,12 +1141,20 @@ public:
 class topbar_date_text : public simple_text_element_base {
 public:
 	void on_update(sys::state& state) noexcept override {
-		set_text(state, text::date_to_string(state, state.current_date));
+		if(sys::calendar_capacity_stop(state.current_date, state.start_date, state.end_date))
+			set_text(state, text::produce_simple_string(state, "alice_calendar_limit"));
+		else
+			set_text(state, text::date_to_string(state, state.current_date));
 	}
 	tooltip_behavior has_tooltip(sys::state& state) noexcept override {
 		return tooltip_behavior::variable_tooltip;
 	}
 	void update_tooltip(sys::state& state, int32_t x, int32_t y, text::columnar_layout& contents) noexcept override {
+		if(sys::calendar_capacity_stop(state.current_date, state.start_date, state.end_date)) {
+			text::add_line(state, contents, "alice_calendar_stopped");
+			if(state.current_date)
+				text::add_line(state, contents, "alice_calendar_last_date", text::variable_type::date, state.current_date);
+		}
 		if(state.network_mode == sys::network_mode_type::host) {
 			for(auto pl : state.world.in_client) {
 				auto& hshake_buffer = state.world.client_get_hshake_buffer(pl);
@@ -1192,7 +1201,8 @@ public:
 	}
 
 	void on_update(sys::state& state) noexcept override {
-		if(state.network_mode == sys::network_mode_type::client) {
+		if(state.network_mode == sys::network_mode_type::client
+				|| sys::calendar_capacity_stop(state.current_date, state.start_date, state.end_date)) {
 			disabled = true;
 		} else {
 			disabled = state.internally_paused || state.ui_pause.load(std::memory_order::acquire);
@@ -1313,7 +1323,9 @@ public:
 class topbar_speed_indicator : public topbar_pause_button {
 public:
 	void render(sys::state& state, int32_t x, int32_t y) noexcept override {
-		if(state.network_mode == sys::network_mode_type::single_player || state.network_mode == sys::network_mode_type::host) {
+		if(sys::calendar_capacity_stop(state.current_date, state.start_date, state.end_date)) {
+			frame = 0;
+		} else if(state.network_mode == sys::network_mode_type::single_player || state.network_mode == sys::network_mode_type::host) {
 			if(state.internally_paused || state.ui_pause.load(std::memory_order::acquire)) {
 				frame = 0;
 			} else {

@@ -1,3 +1,4 @@
+#include "calendar_safety.hpp"
 #include "gui_province_window.hpp"
 #include "gui_common_elements.hpp"
 #include "demographics.hpp"
@@ -415,7 +416,9 @@ public:
 			text::close_layout_box(contents, box);
 			modifier_description(state, contents, mod.mod_id, 15);
 		}
-		if(mod.expiration) {
+		if(mod.expiration == sys::last_calendar_date) {
+			text::add_line(state, contents, "alice_modifier_calendar_limit");
+		} else if(mod.expiration) {
 			text::add_line(state, contents, "expires_on", text::variable_type::date, mod.expiration);
 		}
 	}

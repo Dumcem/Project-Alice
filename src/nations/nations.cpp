@@ -1,3 +1,4 @@
+#include "calendar_safety.hpp"
 #include "nations.hpp"
 #include "nations_templates.hpp"
 #include "dcon_generated_ids.hpp"
@@ -1247,18 +1248,74 @@ status get_status(sys::state& state, dcon::nation_id n) {
 	}
 }
 
-sys::date get_research_end_date(sys::state& state, dcon::technology_id tech_id, dcon::nation_id n) {
-	sys::date curr = state.current_date;
-	if(state.world.technology_get_leadership_cost(tech_id)) {
-		auto monthly = military::calculate_monthly_leadership_points(state, n);
-		auto total = int32_t((culture::effective_technology_lp_cost(state, curr.to_ymd(state.start_date).year, n, tech_id) - state.world.nation_get_research_points(n)) / (monthly / 30.f));
-		return curr + total;
+research_forecast get_research_end_date(sys::state& state, dcon::technology_id tech_id, dcon::nation_id n) {
+	const auto today = state.current_date;
+	if(!today || !tech_id || !n || !state.world.nation_get_owned_province_count(n))
+		return {research_timing::unknown};
+
+	const auto start = today.to_ymd(state.start_date);
+	const auto rp = state.world.nation_get_research_points(n);
+	const auto lp = state.world.nation_get_leadership_points(n);
+	const bool needs_rp = state.world.technology_get_cost(tech_id) > 0;
+	const bool needs_lp = state.world.technology_get_leadership_cost(tech_id) > 0;
+	if(!std::isfinite(rp) || !std::isfinite(lp))
+		return {research_timing::unknown};
+	const float daily = needs_rp || rp < 0.f ? daily_research_points(state, n) : 0.f;
+	// The scalar helper returns the projected balance, including the reserve.
+	const float monthly = needs_lp || lp < 0.f ? military::calculate_monthly_leadership_points(state, n) - lp : 0.f;
+	if(!std::isfinite(daily) || !std::isfinite(monthly))
+		return {research_timing::unknown};
+
+	// With unchanged production and no other spending, affordability is monotone.
+	// RP accrue before research. The third's LP credit comes after research.
+	auto affordable = [&](int32_t days) {
+		auto date = today;
+		if(!sys::try_shift_calendar_date(date, days))
+			return false;
+		const auto at = date.to_ymd(state.start_date);
+		const auto credits = (at.year - start.year) * 12 + at.month - start.month
+				+ int(at.day > 3) - int(start.day >= 3);
+		// Match the float addition of the next actual tick at a rounding boundary.
+		double points = days == 1 ? double(rp + daily) : double(rp) + days * double(daily);
+		if(!state.world.nation_get_is_civilized(n))
+			points = std::min(points, double(state.defines.max_research_points));
+		return points >= culture::effective_technology_rp_cost(state, at.year, n, tech_id)
+			&& double(lp) + credits * double(monthly) >= culture::effective_technology_lp_cost(state, at.year, n, tech_id);
+	};
+
+	const int32_t remaining = sys::last_calendar_date.to_raw_value() - today.to_raw_value();
+	auto tomorrow = today;
+	if(sys::try_shift_calendar_date(tomorrow, 1) && affordable(1)) {
+		if(!sys::is_playable_date(tomorrow, state.start_date, state.end_date))
+			return {research_timing::unknown};
+		return {research_timing::next_tick, tomorrow};
 	}
-	else {
-		auto daily = nations::daily_research_points(state, n);
-		auto total = int32_t((culture::effective_technology_rp_cost(state, curr.to_ymd(state.start_date).year, n, tech_id) - state.world.nation_get_research_points(n)) / daily);
-		return curr + total;
+	if(monthly < 0.f)
+		return {research_timing::unknown};
+	if(!remaining || !affordable(remaining)) {
+		const auto span = state.defines.tech_year_span;
+		const bool discounts = span > 0.f && std::isfinite(span);
+		const float min_rp = discounts ? float(needs_rp) : culture::effective_technology_rp_cost(state, start.year, n, tech_id);
+		const float min_lp = discounts ? float(needs_lp) : culture::effective_technology_lp_cost(state, start.year, n, tech_id);
+		if((daily == 0.f && rp < min_rp) || (monthly == 0.f && lp < min_lp)
+				|| (!state.world.nation_get_is_civilized(n) && state.defines.max_research_points < min_rp)
+				|| !sys::is_playable_date(sys::last_calendar_date, state.start_date, state.end_date))
+			return {research_timing::unknown};
+		return {research_timing::beyond_calendar};
 	}
+
+	int32_t first = 2, last = remaining;
+	while(first < last) {
+		const auto middle = first + (last - first) / 2;
+		if(affordable(middle))
+			last = middle;
+		else
+			first = middle + 1;
+	}
+	auto date = today;
+	if(!sys::try_shift_calendar_date(date, first) || !sys::is_playable_date(date, state.start_date, state.end_date))
+		return {research_timing::unknown};
+	return {research_timing::estimated, date};
 }
 
 dcon::technology_id current_research(sys::state const& state, dcon::nation_id n) {

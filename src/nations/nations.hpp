@@ -210,7 +210,12 @@ float prestige_score(sys::state const& state, dcon::nation_id n);
 enum class status : uint8_t { great_power, secondary_power, civilized, westernizing, uncivilized, primitive };
 status get_status(sys::state& state, dcon::nation_id n);
 
-sys::date get_research_end_date(sys::state& state, dcon::technology_id, dcon::nation_id);
+enum class research_timing { next_tick, estimated, unknown, beyond_calendar };
+struct research_forecast {
+	research_timing timing;
+	sys::date date{};
+};
+research_forecast get_research_end_date(sys::state& state, dcon::technology_id, dcon::nation_id);
 dcon::technology_id current_research(sys::state const& state, dcon::nation_id n);
 float suppression_points(sys::state const& state, dcon::nation_id n);
 

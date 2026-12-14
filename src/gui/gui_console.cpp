@@ -1,3 +1,4 @@
+#include "calendar_safety.hpp"
 #include <string>
 #include <string_view>
 #include <variant>
@@ -1060,7 +1061,9 @@ int32_t* f_add_days(fif::state_stack& s, int32_t* p, fif::environment* e) {
 	auto days = s.main_data_back(0);
 	s.pop_main();
 
-	state->current_date += int32_t(days);
+	if(sys::calendar_capacity_stop(state->current_date, state->start_date, state->end_date)
+			|| !sys::try_shift_calendar_date(state->current_date, int32_t(days)))
+		state->console_log("Date adjustment is outside the representable calendar.");
 	return p + 2;
 }
 int32_t* f_save_map(fif::state_stack& s, int32_t* ptr, fif::environment* e) {

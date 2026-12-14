@@ -824,13 +824,16 @@ public:
 	void on_update(sys::state& state) noexcept override {
 		auto nation_id = retrieve<dcon::nation_id>(state, parent);
 		auto tech_id = nations::current_research(state, nation_id);
-		if(tech_id && state.world.technology_get_cost(tech_id) > 0) {
-			progress = state.world.nation_get_research_points(nation_id) / culture::effective_technology_rp_cost(state, state.current_date.to_ymd(state.start_date).year, state.local_player_nation, tech_id);
-		} else if (tech_id && state.world.technology_get_leadership_cost(tech_id) > 0) {
-			progress = state.world.nation_get_leadership_points(nation_id) / culture::effective_technology_lp_cost(state, state.current_date.to_ymd(state.start_date).year, state.local_player_nation, tech_id);
-		} else {
+		if(!tech_id) {
 			progress = 0.f;
+			return;
 		}
+		auto year = state.current_date.to_ymd(state.start_date).year;
+		auto rp = culture::effective_technology_rp_cost(state, year, nation_id, tech_id);
+		auto lp = culture::effective_technology_lp_cost(state, year, nation_id, tech_id);
+		progress = std::clamp(std::min(
+			rp > 0.f ? state.world.nation_get_research_points(nation_id) / rp : 1.f,
+			lp > 0.f ? state.world.nation_get_leadership_points(nation_id) / lp : 1.f), 0.f, 1.f);
 	}
 	tooltip_behavior has_tooltip(sys::state& state) noexcept override {
 		return tooltip_behavior::variable_tooltip;
@@ -838,24 +841,38 @@ public:
 	void update_tooltip(sys::state& state, int32_t x, int32_t y, text::columnar_layout& contents) noexcept override {
 		auto nation_id = retrieve<dcon::nation_id>(state, parent);
 		auto tech_id = nations::current_research(state, nation_id);
-
-		if(tech_id && state.world.technology_get_cost(tech_id) > 0) {
-			text::add_line(state, contents, "technologyview_research_tooltip",
-				text::variable_type::tech, state.world.technology_get_name(tech_id),
-				text::variable_type::date, nations::get_research_end_date(state, tech_id, nation_id));
-			text::add_line(state, contents, "technologyview_research_invested_tooltip",
-				text::variable_type::invested, int64_t(state.world.nation_get_research_points(nation_id)),
-				text::variable_type::cost, int64_t(culture::effective_technology_rp_cost(state, state.ui_date.to_ymd(state.start_date).year, nation_id, tech_id)));
-		} else if(tech_id && state.world.technology_get_leadership_cost(tech_id) > 0) {
-			text::add_line(state, contents, "technologyview_research_tooltip",
-				text::variable_type::tech, state.world.technology_get_name(tech_id),
-				text::variable_type::date, nations::get_research_end_date(state, tech_id, nation_id));
-			text::add_line(state, contents, "technologyview_research_invested_tooltip",
-				text::variable_type::invested, int64_t(state.world.nation_get_leadership_points(nation_id)),
-				text::variable_type::cost, int64_t(culture::effective_technology_lp_cost(state, state.ui_date.to_ymd(state.start_date).year, nation_id, tech_id)));
-		} else {
+		if(!tech_id) {
 			text::add_line(state, contents, "technologyview_no_research_tooltip");
+			return;
 		}
+		auto forecast = nations::get_research_end_date(state, tech_id, nation_id);
+		auto name = state.world.technology_get_name(tech_id);
+		switch(forecast.timing) {
+		case nations::research_timing::estimated:
+			text::add_line(state, contents, "technologyview_research_tooltip",
+				text::variable_type::tech, name, text::variable_type::date, forecast.date);
+			break;
+		case nations::research_timing::next_tick:
+			text::add_line(state, contents, "alice_research_next", text::variable_type::tech, name);
+			break;
+		case nations::research_timing::unknown:
+			text::add_line(state, contents, "alice_research_unknown", text::variable_type::tech, name);
+			break;
+		case nations::research_timing::beyond_calendar:
+			text::add_line(state, contents, "alice_research_beyond", text::variable_type::tech, name);
+			break;
+		}
+		auto year = state.current_date.to_ymd(state.start_date).year;
+		auto rp = culture::effective_technology_rp_cost(state, year, nation_id, tech_id);
+		auto lp = culture::effective_technology_lp_cost(state, year, nation_id, tech_id);
+		auto investment = [&](std::string_view key, float reserve, float cost) {
+			if(cost > 0.f && std::isfinite(reserve) && std::isfinite(cost))
+				text::add_line(state, contents, key, text::variable_type::invested, text::fp_two_places{reserve},
+					text::variable_type::cost, text::fp_two_places{cost});
+		};
+		investment(lp > 0.f ? "alice_research_rp" : "technologyview_research_invested_tooltip",
+			state.world.nation_get_research_points(nation_id), rp);
+		investment("alice_research_lp", state.world.nation_get_leadership_points(nation_id), lp);
 	}
 };
 

@@ -1,3 +1,4 @@
+#include "campaign_end.hpp"
 #include "triggers.hpp"
 #include "battle_event_scope.hpp"
 #include "system_state.hpp"
@@ -3835,7 +3836,7 @@ TRIGGER_FUNCTION(tf_election) {
 		}, to_nation(primary_slot)));
 }
 TRIGGER_FUNCTION(tf_has_global_flag) {
-	return compare_to_true(tval[0], ws.national_definitions.is_global_flag_variable_set(payload(tval[1]).glob_id));
+	return compare_to_true(tval[0], event::test_global_flag(ws, payload(tval[1]).glob_id));
 }
 TRIGGER_FUNCTION(tf_is_capital) {
 	auto owner = ws.world.province_get_nation_from_province_ownership(to_prov(primary_slot));

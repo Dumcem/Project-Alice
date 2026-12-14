@@ -9,6 +9,11 @@
 namespace ui {
 
 using event_data_wrapper =  std::variant< event::pending_human_n_event, event::pending_human_f_n_event, event::pending_human_p_event, event::pending_human_f_p_event>;
+struct campaign_end_prompt {
+	bool confirming = false;
+	bool select(sys::state& state, event_data_wrapper const& content, bool confirm);
+};
+
 void populate_event_submap(sys::state& state, text::substitution_map& sub, std::variant<event::pending_human_n_event, event::pending_human_f_n_event, event::pending_human_p_event, event::pending_human_f_p_event> const& phe) noexcept;
 void close_expired_event_windows(sys::state& state);
 void clear_event_windows(sys::state& state);

@@ -1,3 +1,5 @@
+#include "campaign_end.hpp"
+#include "calendar_safety.hpp"
 #include <algorithm>
 #include <functional>
 #include <thread>
@@ -977,7 +979,7 @@ void state::render() { // called to render the frame may (and should) delay retu
 	
 	bool update_tooltip = false;
 	if(game_state_was_updated) {
-		if(!ui_state.tech_queue.empty()) {
+		if(!current_scene.final_scene && !ui_state.tech_queue.empty()) {
 			if(!world.nation_get_current_research(local_player_nation)) {
 				for(auto it = ui_state.tech_queue.begin(); it != ui_state.tech_queue.end(); it++) {
 					if(world.nation_get_active_technologies(local_player_nation, *it)) {
@@ -1003,7 +1005,7 @@ void state::render() { // called to render the frame may (and should) delay retu
 			}
 		}
 
-		world.for_each_automated_army_group([&](dcon::automated_army_group_id item) {
+		if(!current_scene.final_scene) world.for_each_automated_army_group([&](dcon::automated_army_group_id item) {
 			update_armies_and_fleets(item);
 			army_group_distribute_tasks(item);
 			army_group_update_tasks(item);
@@ -4797,7 +4799,7 @@ void state::fill_unsaved_data() { // reconstructs derived values that are not di
 		// reshow pending events, messages, etc
 		for(auto const& e : pending_n_event) {
 			if(e.n == local_player_nation) {
-				auto auto_choice = world.national_event_get_auto_choice(e.e);
+				auto auto_choice = event::offers_campaign_end(*this, e.e) ? 0 : world.national_event_get_auto_choice(e.e);
 				if(auto_choice == 0)
 					auto b = new_n_event.try_push(e);
 				else
@@ -4805,8 +4807,8 @@ void state::fill_unsaved_data() { // reconstructs derived values that are not di
 			}
 		}
 		for(auto const& e : pending_f_n_event) {
-			if(e.n == local_player_nation) {
-				auto auto_choice = world.free_national_event_get_auto_choice(e.e);
+			if(e.n == local_player_nation && event::show_free_national_event(*this, e.e)) {
+				auto auto_choice = event::offers_campaign_end(*this, e.e) ? 0 : world.free_national_event_get_auto_choice(e.e);
 				if(auto_choice == 0)
 					auto b = new_f_n_event.try_push(e);
 				else
@@ -4869,14 +4871,16 @@ void state::fill_unsaved_data() { // reconstructs derived values that are not di
 		}
 	}
 	military::run_gc(*this);
-	for(auto a : world.in_army) {
-		if(a.get_arrival_time() && a.get_arrival_time() <= current_date) {
-			a.set_arrival_time(current_date + 1);
+	// Reload normally moves stale arrivals to the next day. At the physical
+	// boundary there is no such day, so keep the serialized arrival dates.
+	if(auto tomorrow = current_date; try_shift_calendar_date(tomorrow, 1)) {
+		for(auto a : world.in_army) {
+			if(a.get_arrival_time() && a.get_arrival_time() <= current_date)
+				a.set_arrival_time(tomorrow);
 		}
-	}
-	for(auto a : world.in_navy) {
-		if(a.get_arrival_time() && a.get_arrival_time() <= current_date) {
-			a.set_arrival_time(current_date + 1);
+		for(auto a : world.in_navy) {
+			if(a.get_arrival_time() && a.get_arrival_time() <= current_date)
+				a.set_arrival_time(tomorrow);
 		}
 	}
 	for(auto shp : world.in_ship) {
@@ -4903,12 +4907,16 @@ void state::fill_unsaved_data() { // reconstructs derived values that are not di
 }
 
 void state::single_game_tick() {
+	if(current_scene.final_scene)
+		return;
 	// do update logic
 
-	current_date += 1;
-	tick_start_counter.fetch_add(1, std::memory_order::seq_cst);
+	const auto step = advance_calendar_day(current_date, start_date, end_date);
+	if(step == calendar_step::capacity_stop)
+		return;
 
-	if(!is_playable_date(current_date, start_date, end_date)) {
+	tick_start_counter.fetch_add(1, std::memory_order::seq_cst);
+	if(step == calendar_step::configured_end) {
 		game_scene::switch_scene(*this, game_scene::scene_id::end_screen);
 		game_state_updated.store(true, std::memory_order::release);
 		return;
@@ -5700,7 +5708,8 @@ void state::game_loop() {
 				upause = upause || ui::events_pause_test(*this);
 			}
 
-			if(speed <= 0 || upause || internally_paused || current_scene.enforced_pause) {
+			if(speed <= 0 || upause || internally_paused || current_scene.enforced_pause
+					|| calendar_capacity_stop(current_date, start_date, end_date)) {
 				std::this_thread::sleep_for(std::chrono::milliseconds(15));
 			} else {
 				auto entry_time = std::chrono::steady_clock::now();

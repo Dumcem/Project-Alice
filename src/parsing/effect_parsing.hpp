@@ -2878,6 +2878,11 @@ struct effect_body {
 	}
 	void add_province_modifier(ef_add_province_modifier const& value, error_handler& err, int32_t line,
 			effect_building_context& context) {
+		if(value.duration > INT16_MAX) {
+			err.accumulated_errors += "add_province_modifier duration exceeds 32767 days (" + err.file_name
+					+ ", line " + std::to_string(line) + ")\n";
+			return;
+		}
 		if(context.main_slot.has_battle_province) {
 			context.compile_battle_province([&] { add_province_modifier(value, err, line, context); });
 			return;
@@ -2907,6 +2912,11 @@ struct effect_body {
 	}
 	void add_country_modifier(ef_add_country_modifier const& value, error_handler& err, int32_t line,
 			effect_building_context& context) {
+		if(value.duration > INT16_MAX) {
+			err.accumulated_errors += "add_country_modifier duration exceeds 32767 days (" + err.file_name
+					+ ", line " + std::to_string(line) + ")\n";
+			return;
+		}
 		if(context.main_slot == trigger::slot_contents::province) {
 			if(value.duration <= 0) {
 				context.compiled_effect.push_back(effect::add_country_modifier_province_no_duration);

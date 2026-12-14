@@ -2880,7 +2880,8 @@ float calculate_monthly_leadership_points(sys::state& state, dcon::nation_id n) 
 	}
 	// % of officers in the population
 	auto optimum_officers = state.world.pop_type_get_research_optimum(state.culture_definitions.officers);
-	auto ofrac = state.world.nation_get_demographics(n, demographics::to_key(state, state.culture_definitions.officers)) / state.world.nation_get_demographics(n, demographics::total);
+	auto ofrac = state.world.nation_get_demographics(n, demographics::to_key(state, state.culture_definitions.officers)) /
+		std::max(state.world.nation_get_demographics(n, demographics::total), 1.f);
 	// How much leadership these officers generate PRE national modifiers
 	// officer_leadership_points is `leadership = 3` from poptypes/officers.txt
 	auto omod = std::min(1.0f, ofrac / optimum_officers) * float(state.culture_definitions.officer_leadership_points) / state.defines.alice_leadership_generation_divisor;

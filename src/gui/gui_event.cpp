@@ -1,3 +1,6 @@
+#include "campaign_end.hpp"
+#include "calendar_safety.hpp"
+#include "game_scene.hpp"
 #include "gui_event.hpp"
 #include "battle_event_scope.hpp"
 #include "gui_leaders.hpp"
@@ -8,6 +11,52 @@
 #include "economy_stats.hpp"
 
 namespace ui {
+
+// The extra row exists only in the UI and is never an event choice.
+constexpr int32_t confirm_end_row = sys::max_event_options;
+struct select_end_row { bool confirm; };
+
+static bool is_end_offer(sys::state const& state, event_data_wrapper const& data) {
+	if(auto e = std::get_if<event::pending_human_n_event>(&data))
+		return event::offers_campaign_end(state, e->e);
+	if(auto e = std::get_if<event::pending_human_f_n_event>(&data))
+		return event::offers_campaign_end(state, e->e);
+	return false;
+}
+
+bool campaign_end_prompt::select(sys::state& state, event_data_wrapper const& content, bool confirm) {
+	if(state.network_mode != sys::network_mode_type::single_player)
+		return false;
+	std::lock_guard lock{state.ugly_ui_game_interaction_hack};
+	if(state.network_mode != sys::network_mode_type::single_player || !state.current_scene.game_in_progress
+			|| state.current_scene.final_scene || !is_end_offer(state, content))
+		return false;
+
+	auto select_pending = [&](auto const& offer, auto const& pending) {
+		if(!offer.n || offer.n != state.local_player_nation || event::offer_expired(state, offer)
+				|| std::find(pending.begin(), pending.end(), offer) == pending.end())
+			return false;
+		if(!confirm) {
+			confirming = !confirming;
+			state.game_state_updated.store(true, std::memory_order_release);
+			return false;
+		}
+		// Defer to already queued commands. A new click must validate their result.
+		if(!confirming || state.singleplayer_commands.front())
+			return false;
+		confirming = false;
+		state.actual_game_speed.store(0, std::memory_order_release);
+		event::take_option(state, offer, 1);
+		state.ui_date = state.current_date;
+		game_scene::switch_scene(state, game_scene::scene_id::end_screen);
+		return true;
+	};
+	if(auto e = std::get_if<event::pending_human_n_event>(&content))
+		return select_pending(*e, state.pending_n_event);
+	if(auto e = std::get_if<event::pending_human_f_n_event>(&content))
+		return select_pending(*e, state.pending_f_n_event);
+	return false;
+}
 
 struct option_taken_notification {
 	int a = 0;
@@ -27,6 +76,9 @@ public:
 };
 class event_auto_button : public button_element_base {
 public:
+	void on_update(sys::state& state) noexcept override {
+		disabled = is_end_offer(state, retrieve<event_data_wrapper>(state, parent));
+	}
 	tooltip_behavior has_tooltip(sys::state& state) noexcept override {
 		return tooltip_behavior::tooltip;
 	}
@@ -160,6 +212,7 @@ public:
 	}
 	event_image* image = nullptr;
 	event_data_wrapper event_data;
+	campaign_end_prompt end_prompt;
 	void on_create(sys::state& state) noexcept override;
 	std::unique_ptr<element_base> make_child(sys::state& state, std::string_view name, dcon::gui_def_id id) noexcept override;
 	message_result get(sys::state& state, Cyto::Any& payload) noexcept override;
@@ -426,6 +479,15 @@ void populate_event_submap(sys::state& state, text::substitution_map& sub, std::
 void event_option_button::on_update(sys::state& state) noexcept {
 	event_data_wrapper content = retrieve<event_data_wrapper>(state, parent);
 	auto index = retrieve<int32_t>(state, parent);
+	if(index == confirm_end_row) {
+		set_button_text(state, text::produce_simple_string(state, "alice_end_confirm"));
+		return;
+	}
+	if(index == 1 && state.network_mode == sys::network_mode_type::single_player && is_end_offer(state, content)) {
+		auto prompt = retrieve<campaign_end_prompt>(state, parent);
+		set_button_text(state, text::produce_simple_string(state, prompt.confirming ? "alice_end_cancel" : "alice_end_review"));
+		return;
+	}
 
 	text::substitution_map sub;
 	sys::event_option opt;
@@ -453,6 +515,8 @@ void event_option_button::on_update(sys::state& state) noexcept {
 void event_auto_button::button_action(sys::state& state) noexcept {
 	event_data_wrapper content = retrieve<event_data_wrapper>(state, parent);
 	auto index = retrieve<int32_t>(state, parent);
+	if(index == confirm_end_row || is_end_offer(state, content))
+		return;
 
 	if(std::holds_alternative<event::pending_human_n_event>(content)) {
 		auto const& phe = std::get<event::pending_human_n_event>(content);
@@ -477,11 +541,17 @@ void event_auto_button::button_action(sys::state& state) noexcept {
 void event_option_button::update_tooltip(sys::state& state, int32_t x, int32_t y, text::columnar_layout& contents) noexcept {
 	event_data_wrapper content = retrieve<event_data_wrapper>(state, parent);
 	auto index = retrieve<int32_t>(state, parent);
+	if(index == confirm_end_row || (index == 1 && state.network_mode == sys::network_mode_type::single_player && is_end_offer(state, content))) {
+		text::add_line(state, contents, "alice_end_explanation");
+		return;
+	}
 
 	if(std::holds_alternative<event::pending_human_n_event>(content)) {
 		auto const& phe = std::get<event::pending_human_n_event>(content);
 		if(index == 0) {
-			text::add_line(state, contents, "event_taken_auto", text::variable_type::date, phe.date + (int32_t)state.defines.alice_event_taken_auto_days);
+			auto deadline = phe.date;
+			if(sys::try_shift_calendar_date(deadline, int32_t(state.defines.alice_event_taken_auto_days)))
+				text::add_line(state, contents, "event_taken_auto", text::variable_type::date, deadline);
 		}
 		event::battle_event_scope scope(phe.battle_province());
 		effect_description(state, contents, state.world.national_event_get_options(phe.e)[index].effect, phe.script_primary_slot(),
@@ -489,7 +559,9 @@ void event_option_button::update_tooltip(sys::state& state, int32_t x, int32_t y
 	} else if(std::holds_alternative<event::pending_human_f_n_event>(content)) {
 		auto const& phe = std::get<event::pending_human_f_n_event>(content);
 		if(index == 0) {
-			text::add_line(state, contents, "event_taken_auto", text::variable_type::date, phe.date + (int32_t)state.defines.alice_event_taken_auto_days);
+			auto deadline = phe.date;
+			if(sys::try_shift_calendar_date(deadline, int32_t(state.defines.alice_event_taken_auto_days)))
+				text::add_line(state, contents, "event_taken_auto", text::variable_type::date, deadline);
 		}
 		effect_description(state, contents, state.world.free_national_event_get_options(phe.e)[index].effect,
 				trigger::to_generic(phe.n), trigger::to_generic(phe.n), -1, phe.r_lo, phe.r_hi);
@@ -513,6 +585,10 @@ void event_option_button::update_tooltip(sys::state& state, int32_t x, int32_t y
 void event_option_button::button_action(sys::state& state) noexcept {
 	event_data_wrapper content = retrieve<event_data_wrapper>(state, parent);
 	auto index = retrieve<int32_t>(state, parent);
+	if(index == confirm_end_row || (index == 1 && state.network_mode == sys::network_mode_type::single_player && is_end_offer(state, content))) {
+		send(state, parent, select_end_row{ index == confirm_end_row });
+		return;
+	}
 	if(std::holds_alternative<event::pending_human_n_event>(content)) {
 		auto phe = std::get<event::pending_human_n_event>(content);
 		command::make_event_choice(state, phe, uint8_t(index));
@@ -808,6 +884,9 @@ void base_event_option_listbox::on_update(sys::state& state) noexcept {
 			row_contents.push_back(i);
 		}
 	}
+	if(state.network_mode == sys::network_mode_type::single_player && is_end_offer(state, content)
+			&& retrieve<campaign_end_prompt>(state, parent).confirming)
+		row_contents.push_back(confirm_end_row);
 	update(state);
 }
 
@@ -1282,7 +1361,18 @@ message_result base_event_window::get(sys::state& state, Cyto::Any& payload) noe
 		else if(std::holds_alternative<event::pending_human_f_p_event>(event_data))
 			payload.emplace<event_data_wrapper>(std::get<event::pending_human_f_p_event>(event_data));
 		return message_result::consumed;
+	} else if(payload.holds_type<base_event_window*>()) {
+		payload.emplace<base_event_window*>(this);
+		return message_result::consumed;
+	} else if(payload.holds_type<campaign_end_prompt>()) {
+		payload.emplace<campaign_end_prompt>(end_prompt);
+		return message_result::consumed;
+	} else if(payload.holds_type<select_end_row>()) {
+		if(end_prompt.select(state, event_data, any_cast<select_end_row>(payload).confirm))
+			send(state, this, option_taken_notification{});
+		return message_result::consumed;
 	} else if(payload.holds_type<option_taken_notification>()) {
+		end_prompt = {};
 		set_visible(state, false);
 		auto uptr = state.ui_state.root->remove_child(this);
 		if(uptr) {
@@ -1330,11 +1420,11 @@ message_result base_event_window::get(sys::state& state, Cyto::Any& payload) noe
 
 void base_event_window::on_update(sys::state& state) noexcept {
 	if(std::holds_alternative<event::pending_human_n_event>(event_data)) {
-		if(std::get<event::pending_human_n_event>(event_data).date + (int32_t)state.defines.alice_event_taken_auto_days <= state.current_date) {
+		if(event::national_event_expired(state, std::get<event::pending_human_n_event>(event_data))) {
 			pending_closure.push_back(this);
 		}
 	} else if(std::holds_alternative<event::pending_human_f_n_event>(event_data)) {
-		if(std::get<event::pending_human_f_n_event>(event_data).date + (int32_t)state.defines.alice_event_taken_auto_days <= state.current_date) {
+		if(event::national_event_expired(state, std::get<event::pending_human_f_n_event>(event_data))) {
 			pending_closure.push_back(this);
 		}
 	} else if(std::holds_alternative<event::pending_human_p_event>(event_data)) {
@@ -1355,6 +1445,15 @@ void close_expired_event_windows(sys::state& state) {
 }
 
 void clear_event_windows(sys::state& state) {
+	// Active windows are attached to the root, while the pool holds recycled windows.
+	// In particular, never carry an armed confirmation across a load.
+	if(state.ui_state.root) {
+		for(int32_t i = 0; auto child = state.ui_state.root->get_child_by_index(state, i); ++i) {
+			auto window = retrieve<base_event_window*>(state, child);
+			if(window && is_end_offer(state, window->event_data))
+				pending_closure.push_back(window);
+		}
+	}
 	for(auto const& slot_pool : ui::event_pool) {
 		for(auto const& win : slot_pool) {
 			pending_closure.push_back(win.get());
@@ -1392,6 +1491,13 @@ void new_event_window_1(sys::state& state, event_data_wrapper& dat, event_pool_s
 }
 
 void new_event_window(sys::state& state, event_data_wrapper dat) {
+	if(is_end_offer(state, dat)) {
+		for(int32_t i = 0; auto child = state.ui_state.root->get_child_by_index(state, i); ++i) {
+			auto window = retrieve<base_event_window*>(state, child);
+			if(window && window->event_data == dat)
+				return;
+		}
+	}
 	auto slot = event_pool_slot::country;
 	if(std::holds_alternative<event::pending_human_n_event>(dat)) {
 		slot = event_pool_slot::country;

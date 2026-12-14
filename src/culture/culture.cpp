@@ -1041,14 +1041,16 @@ void create_initial_ideology_and_issues_distribution(sys::state& state) {
 }
 
 
-float effective_technology_lp_cost(sys::state& state, uint32_t current_year, dcon::nation_id target_nation,
-		dcon::technology_id tech_id) {
-	/*
-	The effective amount of leadership points a tech costs = base-cost x 0v(1 - (current-year - tech-availability-year) /
-	define:TECH_YEAR_SPAN) x define:TECH_FACTOR_VASSAL(if your overlord has the tech) / (1 + tech-category-research-modifier)
-	*/
-	auto base_cost = state.world.technology_get_leadership_cost(tech_id);
-	auto availability_year = state.world.technology_get_year(tech_id);
+float technology_year_factor(int32_t year, int32_t available, float span) {
+	if(!std::isfinite(span) || span <= 0.f)
+		return 1.f;
+	return 1.f - std::clamp(float(year - available) / span, 0.f, 1.f);
+}
+
+static float technology_cost(sys::state& state, uint32_t current_year, dcon::nation_id target_nation,
+		dcon::technology_id tech_id, int32_t base_cost) {
+	if(base_cost == 0.f)
+		return 0.f;
 	auto folder = state.world.technology_get_folder_index(tech_id);
 	auto category = state.culture_definitions.tech_folders[folder].category;
 	auto research_mod = [&]() {
@@ -1080,51 +1082,24 @@ float effective_technology_lp_cost(sys::state& state, uint32_t current_year, dco
 										state.world.overlord_get_ruler(state.world.nation_get_overlord_as_subject(target_nation)), tech_id)
 		? state.defines.tech_factor_vassal
 		: 1.0f;
-	return float(base_cost) * ol_mod * (1.0f / research_mod) *
-		(1.0f - std::max(0.0f, float(int32_t(current_year) - availability_year) / state.defines.tech_year_span));
+	// Ignore malformed factors independently, retaining the other discounts.
+	if(!std::isfinite(research_mod) || research_mod <= 0.f)
+		research_mod = 1.f;
+	if(!std::isfinite(ol_mod) || ol_mod < 0.f)
+		ol_mod = 1.f;
+	auto factor = technology_year_factor(current_year, state.world.technology_get_year(tech_id), state.defines.tech_year_span);
+	// Victoria II applies the one-point minimum after all discounts.
+	return std::max(1.f, float(base_cost) * ol_mod * (1.f / research_mod) * factor);
+}
+
+float effective_technology_lp_cost(sys::state& state, uint32_t current_year, dcon::nation_id target_nation,
+		dcon::technology_id tech_id) {
+	return technology_cost(state, current_year, target_nation, tech_id, state.world.technology_get_leadership_cost(tech_id));
 }
 
 float effective_technology_rp_cost(sys::state& state, uint32_t current_year, dcon::nation_id target_nation,
 		dcon::technology_id tech_id) {
-	/*
-	The effective amount of research points a tech costs = base-cost x 0v(1 - (current-year - tech-availability-year) /
-	define:TECH_YEAR_SPAN) x define:TECH_FACTOR_VASSAL(if your overlord has the tech) / (1 + tech-category-research-modifier)
-	*/
-	auto base_cost = state.world.technology_get_cost(tech_id);
-	auto availability_year = state.world.technology_get_year(tech_id);
-	auto folder = state.world.technology_get_folder_index(tech_id);
-	auto category = state.culture_definitions.tech_folders[folder].category;
-	auto research_mod = [&]() {
-		switch(category) {
-		case tech_category::army:
-			return state.world.nation_get_modifier_values(target_nation, sys::national_mod_offsets::army_tech_research_bonus) + 1.0f;
-		case tech_category::navy:
-			return state.world.nation_get_modifier_values(target_nation, sys::national_mod_offsets::navy_tech_research_bonus) + 1.0f;
-		case tech_category::commerce:
-			return state.world.nation_get_modifier_values(target_nation, sys::national_mod_offsets::commerce_tech_research_bonus) + 1.0f;
-		case tech_category::culture:
-			return state.world.nation_get_modifier_values(target_nation, sys::national_mod_offsets::culture_tech_research_bonus) + 1.0f;
-		case tech_category::industry:
-			return state.world.nation_get_modifier_values(target_nation, sys::national_mod_offsets::industry_tech_research_bonus) + 1.0f;
-		//non vanilla
-		case tech_category::military_theory:
-			return state.world.nation_get_modifier_values(target_nation, sys::national_mod_offsets::military_theory_tech_research_bonus) + 1.0f;
-		case tech_category::population:
-			return state.world.nation_get_modifier_values(target_nation, sys::national_mod_offsets::population_tech_research_bonus) + 1.0f;
-		case tech_category::diplomacy:
-			return state.world.nation_get_modifier_values(target_nation, sys::national_mod_offsets::diplomacy_tech_research_bonus) + 1.0f;
-		case tech_category::flavor:
-			return state.world.nation_get_modifier_values(target_nation, sys::national_mod_offsets::flavor_tech_research_bonus) + 1.0f;
-		default:
-			return 1.0f;
-		}
-	}();
-	auto ol_mod = state.world.nation_get_active_technologies(
-										state.world.overlord_get_ruler(state.world.nation_get_overlord_as_subject(target_nation)), tech_id)
-										? state.defines.tech_factor_vassal
-										: 1.0f;
-	return float(base_cost) * ol_mod * (1.0f / research_mod) *
-				 (1.0f - std::max(0.0f, float(int32_t(current_year) - availability_year) / state.defines.tech_year_span));
+	return technology_cost(state, current_year, target_nation, tech_id, state.world.technology_get_cost(tech_id));
 }
 
 void update_research(sys::state& state, uint32_t current_year) {

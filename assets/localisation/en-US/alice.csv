@@ -2221,3 +2221,20 @@ scripted_naval_unit;Create $unit$ in $where$ if the destination and recipient ar
 leader_entry_tt;?GLeft-click?W to select. Star(*) means they are currently assigned.
 show_assigned_leaders_tt;Show already-assigned leaders in the leader listbox
 
+alice_calendar_limit;Calendar limit
+alice_calendar_stopped;Time has stopped at the engine calendar boundary. The game menu is available for saving.
+alice_calendar_last_date;Last valid date: $date$
+alice_modifier_calendar_limit;Remains active through the last representable date.
+alice_add_modifier_until_calendar_limit;Gets $text$ through the last representable date.
+alice_o_add_modifier_until_calendar_limit;The province owner gets $text$ through the last representable date.
+alice_research_next;$tech$ could finish at the next research check.
+alice_research_unknown;No reliable completion estimate for $tech$.
+alice_research_beyond;The estimated completion of $tech$ falls beyond the calendar limit.
+alice_research_rp;Research points: $invested$ / $cost$
+alice_research_lp;Leadership points: $invested$ / $cost$
+alice_research_both;Cost: $x$ research points and $y$ leadership points.
+alice_research_floor;Each required resource costs at least one point.
+alice_end_review;End campaign…
+alice_end_cancel;Cancel and return to the recap
+alice_end_confirm;Confirm and show final scores
+alice_end_explanation;This ends the campaign and opens the final standings. Save from the game menu before confirming if you want to resume later.

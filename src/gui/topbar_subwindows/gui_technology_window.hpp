@@ -600,6 +600,14 @@ public:
 		auto leadership_cost = state.world.technology_get_leadership_cost(tech_id);
 		auto base_cost = (leadership_cost > 0.f) ? leadership_cost : state.world.technology_get_cost(tech_id);
 
+		auto year = state.ui_date.to_ymd(state.start_date).year;
+		auto rp = culture::effective_technology_rp_cost(state, year, state.local_player_nation, tech_id);
+		auto lp = culture::effective_technology_lp_cost(state, year, state.local_player_nation, tech_id);
+		if(rp > 0.f && lp > 0.f)
+			text::add_line(state, contents, "alice_research_both", text::variable_type::x, text::fp_two_places{rp},
+				text::variable_type::y, text::fp_two_places{lp});
+		if(rp == 1.f || lp == 1.f)
+			text::add_line(state, contents, "alice_research_floor");
 		auto availability_year = state.world.technology_get_year(tech_id);
 		auto folder = state.world.technology_get_folder_index(tech_id);
 		auto category = state.culture_definitions.tech_folders[folder].category;
@@ -651,7 +659,7 @@ public:
 			text::add_line(state, contents, "tech_ol_tt", text::variable_type::x, text::fp_percentage{ ol_mod });
 		}
 
-		auto year_mod = (1.0f - std::max(0.0f, float(state.ui_date.to_ymd(state.start_date).year - availability_year) / state.defines.tech_year_span));
+		auto year_mod = culture::technology_year_factor(state.ui_date.to_ymd(state.start_date).year, availability_year, state.defines.tech_year_span);
 		if(year_mod != 1.0f) {
 			text::add_line(state, contents, "tech_year_tt", text::variable_type::x, text::fp_percentage{ year_mod });
 		}

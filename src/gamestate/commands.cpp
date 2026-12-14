@@ -1,3 +1,4 @@
+#include "calendar_safety.hpp"
 #include "commands.hpp"
 #include "demographics.hpp"
 #include "economy_templates.hpp"
@@ -6114,6 +6115,9 @@ void advance_tick(sys::state& state, dcon::nation_id source) {
 void execute_advance_tick(sys::state& state, dcon::nation_id source, sys::checksum_key& k, int32_t speed, sys::date new_date) {
 
 	
+	// A tick already in the network queue must not restart a stopped calendar.
+	if(sys::calendar_capacity_stop(state.current_date, state.start_date, state.end_date))
+		return;
 	state.single_game_tick();
 
 	// We check OOS AFTER the tick. That way the oos notification will be sent after without processing a whole other tick. If it was done before, it would process the tick first, then send the oos notification after.

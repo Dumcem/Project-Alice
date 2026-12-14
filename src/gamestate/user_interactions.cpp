@@ -1,3 +1,4 @@
+#include "campaign_end.hpp"
 #include "system_state.hpp"
 #include "gui_element_base.hpp"
 #include "gui_event.hpp"
@@ -58,7 +59,7 @@ void process_dialog_boxes(sys::state& state) {
 	// National events
 	auto* c1 = state.new_n_event.front();
 	while(c1) {
-		auto auto_choice = state.world.national_event_get_auto_choice(c1->e);
+		auto auto_choice = event::offers_campaign_end(state, c1->e) ? 0 : state.world.national_event_get_auto_choice(c1->e);
 		if(auto_choice == 0) {
 			ui::new_event_window(state, *c1);
 			if(state.world.national_event_get_is_major(c1->e)) {
@@ -75,7 +76,12 @@ void process_dialog_boxes(sys::state& state) {
 	// Free national events
 	auto* c2 = state.new_f_n_event.front();
 	while(c2) {
-		auto auto_choice = state.world.free_national_event_get_auto_choice(c2->e);
+		if(!event::show_free_national_event(state, c2->e)) {
+			state.new_f_n_event.pop();
+			c2 = state.new_f_n_event.front();
+			continue;
+		}
+		auto auto_choice = event::offers_campaign_end(state, c2->e) ? 0 : state.world.free_national_event_get_auto_choice(c2->e);
 		if(auto_choice == 0) {
 			ui::new_event_window(state, *c2);
 			if(state.world.free_national_event_get_is_major(c2->e)) {

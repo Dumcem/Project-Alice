@@ -1,3 +1,4 @@
+#include "calendar_safety.hpp"
 #include "gui_effect_tooltips.hpp"
 #include "battle_event_scope.hpp"
 #include "dcon_generated_ids.hpp"
@@ -4009,8 +4010,10 @@ uint32_t ef_add_province_modifier(EFFECT_DISPLAY_PARAMS) {
 	auto box = text::open_layout_box(layout, indentation);
 	text::substitution_map m;
 	text::add_to_substitution_map(m, text::variable_type::text, ws.world.modifier_get_name(trigger::payload(tval[1]).mod_id));
-	text::add_to_substitution_map(m, text::variable_type::date, ws.current_date + trigger::payload(tval[2]).signed_value);
-	text::localised_format_box(ws, layout, box, "add_modifier_until", m);
+	const auto expires = sys::modifier_expiration(ws.current_date, trigger::payload(tval[2]).signed_value);
+	text::add_to_substitution_map(m, text::variable_type::date, expires);
+	text::localised_format_box(ws, layout, box,
+			expires == sys::last_calendar_date ? "alice_add_modifier_until_calendar_limit" : "add_modifier_until", m);
 	text::close_layout_box(layout, box);
 	modifier_description(ws, layout, trigger::payload(tval[1]).mod_id, indentation + indentation_amount);
 	return 0;
@@ -4028,8 +4031,10 @@ uint32_t ef_add_country_modifier(EFFECT_DISPLAY_PARAMS) {
 	auto box = text::open_layout_box(layout, indentation);
 	text::substitution_map m;
 	text::add_to_substitution_map(m, text::variable_type::text, ws.world.modifier_get_name(trigger::payload(tval[1]).mod_id));
-	text::add_to_substitution_map(m, text::variable_type::date, ws.current_date + trigger::payload(tval[2]).signed_value);
-	text::localised_format_box(ws, layout, box, "add_modifier_until", m);
+	const auto expires = sys::modifier_expiration(ws.current_date, trigger::payload(tval[2]).signed_value);
+	text::add_to_substitution_map(m, text::variable_type::date, expires);
+	text::localised_format_box(ws, layout, box,
+			expires == sys::last_calendar_date ? "alice_add_modifier_until_calendar_limit" : "add_modifier_until", m);
 	text::close_layout_box(layout, box);
 	modifier_description(ws, layout, trigger::payload(tval[1]).mod_id, indentation + indentation_amount);
 	return 0;
@@ -6437,8 +6442,10 @@ uint32_t ef_add_country_modifier_province(EFFECT_DISPLAY_PARAMS) {
 	auto box = text::open_layout_box(layout, indentation);
 	text::substitution_map m;
 	text::add_to_substitution_map(m, text::variable_type::text, ws.world.modifier_get_name(trigger::payload(tval[1]).mod_id));
-	text::add_to_substitution_map(m, text::variable_type::date, ws.current_date + trigger::payload(tval[2]).signed_value);
-	text::localised_format_box(ws, layout, box, "o_add_modifier_until", m);
+	const auto expires = sys::modifier_expiration(ws.current_date, trigger::payload(tval[2]).signed_value);
+	text::add_to_substitution_map(m, text::variable_type::date, expires);
+	text::localised_format_box(ws, layout, box,
+			expires == sys::last_calendar_date ? "alice_o_add_modifier_until_calendar_limit" : "o_add_modifier_until", m);
 	text::close_layout_box(layout, box);
 	if(ws.user_settings.spoilers) {
 		modifier_description(ws, layout, trigger::payload(tval[1]).mod_id, indentation + indentation_amount);
