@@ -281,6 +281,50 @@ or upstream proposals would require stronger evidence and a separate decision.
 | P3 robustness. [Strategy selection](../src/ai/ai_campaign.cpp#L10-L51) divides by noncolonial province count and neighbour count without explicit zero guards. | Empty denominators may produce infinity or NaN. No campaign failure established. Recheck islands and exclusively colonial holdings if revisiting strategy. |
 | P3 theoretical. The selector multiplies nation index by technology ID value for the [random input](../src/common_types/prng.cpp#L8-L16). | Nation index zero would share one draw across candidates. Both TGC fixtures put REB there, uncivilized and without provinces, hence skipped. Reassess if indexing or eligibility changes. |
 
+### Technology capacity and provincial building levels
+
+Static review 05.02 uses adopted `2937c716` and TGC `3968c3314d508606c4b21489aad35f59322d247f`.
+Development at `aabd8a3f0bf08cc59cb198897f0498194f505a98` is a separate
+reference. The schema, province, construction and map files below match
+across those two Alice revisions. No campaign or visual test is implied.
+
+The [scenario schema](../src/gamestate/dcon_generated.txt#L3764-L3873)
+declares contiguous pools of 400 technologies and 900 inventions. Core uses
+175 and 623, Timeline 300 and 853, leaving 100 and 47 slots in Timeline.
+Count effective definitions after overlays, including additions from other
+mods. These capacities give no guarantee of UI fit. The
+[start command](../src/gamestate/commands.cpp#L273-L305) checks the immediately
+preceding global ID when its folder matches. Preserve contiguous runs.
+Reordering can change both prerequisites and numeric identities. Regenerate
+scenarios for changed definitions and keep matching data for old campaigns
+under the [scenario and save contract](#scenario-and-save-compatibility).
+
+[Technology and invention effects](../src/culture/culture.cpp#L470-L639)
+increment national building capacity. For railways the
+[province check](../src/provinces/province.cpp#L771-L777) requires national
+capacity minus current level minus local penalty to be positive.
+[Completion](../src/economy/construction.cpp#L1315) checks the owner's
+national limit. Neither comparison clamps to the building definition's
+`max_level`. That field also has display consumers, e.g. the
+[fort map mode](../src/map/map_modes.cpp#L184-L188). In the Steam 3.04
+executable identified above, the construction path at VA 0x00511EF0
+checks the definition ceiling at 0x0051200E in addition to the local
+constraint. Whether its national counter itself exceeds eight remains open.
+
+Timeline's six railway inventions and six technology increments therefore
+expose a possible 9–12 range above the declared eight in Alice. Check levels
+8 and 9 with and without a local penalty, including order, completion,
+effects and display, before deciding whether to align the engine. A general
+engine fix could benefit other mods but could invalidate deliberate uncapped
+progressions. Establish intended semantics and check upstream first.
+
+Independently, [map model selection](../src/map/map.cpp#L2090-L2168)
+covers levels 1–6 for empty bases, occupied bases and forts. No tier matches
+7–8. Verify both port states and forts at the boundary before considering
+a shared renderer fallback. This is a static coverage gap, with no evidence
+of lost simulation effects. Neither finding warrants a TGC workaround or
+an upstream submission on this evidence alone.
+
 ### Exhausted regiment source replacement
 
 OOB-03 fixes the damage update that previously tried to create a source
