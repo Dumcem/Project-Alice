@@ -1,4 +1,5 @@
 #include "gui_tooltips.hpp"
+#include "province.hpp"
 #include "system_state.hpp"
 #include "text.hpp"
 #include "labour_details.hpp"
@@ -263,8 +264,7 @@ void province_building_construction_tooltip(sys::state& state, text::columnar_la
 
 		int32_t min_build = int32_t(state.world.province_get_modifier_values(p, sys::provincial_mod_offsets::min_build_naval_base));
 
-		auto si = state.world.province_get_state_membership(p);
-		text::add_line_with_condition(state, contents, "nb_build_tt_2", current_lvl > 0 || !si.get_naval_base_is_taken());
+		text::add_line_with_condition(state, contents, "nb_build_tt_2", province::state_allows_building(state, p, bt));
 
 		text::add_line_with_condition(state, contents, "fort_build_tt_3", (max_local_lvl - current_lvl - min_build > 0), text::variable_type::x, int64_t(current_lvl), text::variable_type::n, int64_t(min_build), text::variable_type::y, int64_t(max_local_lvl));
 

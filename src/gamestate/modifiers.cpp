@@ -122,16 +122,20 @@ void ve_apply_scaled_modifier_values_to_nation(sys::state& state, nation_ids tar
 		auto fixed_offset = nat_values.offsets[i];
 		auto modifier_amount = nat_values.values[i];
 		const auto& metadata = sys::national_modifier_metadata[fixed_offset.index()];
-		auto current_val = state.world.nation_get_modifier_values(target_nations, fixed_offset);
-		auto new_vals = ve::select(metadata.op == sys::modifier_operation::add, current_val + modifier_amount * scaling_factor, current_val * modifier_amount * scaling_factor);
 		if constexpr(use_ve_apply) {
-			ve::apply([&](dcon::nation_id nation, float new_val, bool apply) {
-				if(apply) {
-					state.world.nation_set_modifier_values(target_nations, fixed_offset, new_val);
+			// Several provinces in a batch can have the same owner. Read after
+			// each preceding lane's write, and update only this lane's nation.
+			ve::apply([&](dcon::nation_id nation, float scale, bool apply) {
+				if(apply && scale != 0.0f) {
+					auto current = state.world.nation_get_modifier_values(nation, fixed_offset);
+					auto value = metadata.op == sys::modifier_operation::add
+						? current + modifier_amount * scale : current * modifier_amount * scale;
+					state.world.nation_set_modifier_values(nation, fixed_offset, value);
 				}
-
-			}, target_nations, new_vals, apply_mask);
+			}, target_nations, scaling_factor, apply_mask);
 		} else {
+			auto current_val = state.world.nation_get_modifier_values(target_nations, fixed_offset);
+			auto new_vals = ve::select(metadata.op == sys::modifier_operation::add, current_val + modifier_amount * scaling_factor, current_val * modifier_amount * scaling_factor);
 			state.world.nation_set_modifier_values(target_nations, fixed_offset, ve::select(apply_mask, new_vals, current_val));
 		}
 	}

@@ -184,10 +184,6 @@ uint8_t const* read_handwritten_scenario_section(uint8_t const* ptr_in, uint8_t 
 		memcpy(&(state.defines), ptr_in, sizeof(parsing::defines));
 		ptr_in += sizeof(parsing::defines);
 	}
-	{
-		memcpy(&(state.economy_definitions), ptr_in, sizeof(economy::global_economy_state));
-		ptr_in += sizeof(economy::global_economy_state);
-	}
 	{ // culture definitions
 		ptr_in = deserialize(ptr_in, state.culture_definitions.party_issues);
 		ptr_in = deserialize(ptr_in, state.culture_definitions.political_issues);
@@ -348,6 +344,11 @@ uint8_t const* read_handwritten_scenario_section(uint8_t const* ptr_in, uint8_t 
 		ptr_in = deserialize(ptr_in, state.font_collection.font_names);
 		ptr_in = deserialize(ptr_in, state.ui_defs.extensions);
 	}
+	// Keep economy definitions last, inside the scenario checksum.
+	{
+		memcpy(&(state.economy_definitions), ptr_in, sizeof(economy::global_economy_state));
+		ptr_in += sizeof(economy::global_economy_state);
+	}
 	return ptr_in;
 }
 
@@ -409,10 +410,6 @@ uint8_t* write_handwritten_scenario_section(uint8_t* ptr_in, sys::state& state, 
 	{
 		memcpy(ptr_in, &(state.defines), sizeof(parsing::defines));
 		ptr_in += sizeof(parsing::defines);
-	}
-	{
-		memcpy(ptr_in, &(state.economy_definitions), sizeof(economy::global_economy_state));
-		ptr_in += sizeof(economy::global_economy_state);
 	}
 	{ // culture definitions
 		ptr_in = serialize(ptr_in, state.culture_definitions.party_issues);
@@ -572,6 +569,11 @@ uint8_t* write_handwritten_scenario_section(uint8_t* ptr_in, sys::state& state, 
 		ptr_in = serialize(ptr_in, state.ui_defs.gui);
 		ptr_in = serialize(ptr_in, state.font_collection.font_names);
 		ptr_in = serialize(ptr_in, state.ui_defs.extensions);
+	}
+	// Keep economy definitions last, inside the scenario checksum.
+	{
+		memcpy(ptr_in, &(state.economy_definitions), sizeof(economy::global_economy_state));
+		ptr_in += sizeof(economy::global_economy_state);
 	}
 	return ptr_in;
 }
@@ -812,7 +814,7 @@ scenario_size sizeof_scenario_section(sys::state& state, bool exclude_local_hand
 
 	auto unit_data_size = serialize_size(state.military_definitions.unit_base_definitions)
 		+ serialize_size(state.military_definitions.research_supply_costs);
-	return scenario_size{ sz + unit_data_size + szb, sz };
+	return scenario_size{ sz + unit_data_size + szb, sz - sizeof(economy::global_economy_state) };
 }
 
 uint8_t const* read_handwritten_save_section(uint8_t const* ptr_in, uint8_t const* section_end, sys::state& state, bool exclude_local_handwritten_fields = false) {

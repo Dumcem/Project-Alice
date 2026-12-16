@@ -41,7 +41,8 @@ struct building_information {
 	dcon::modifier_id province_modifier;
 	uint16_t padding2 = 0;
 	bool defined = false;
-	uint8_t padding[3] = { 0 };
+	bool one_per_state = false;
+	uint8_t padding[2] = { 0 };
 };
 
 static_assert(sizeof(building_information) == 104);
@@ -68,6 +69,7 @@ static_assert(sizeof(building_information) ==
 	+ sizeof(building_information::province_modifier)
 	+ sizeof(building_information::name)
 	+ sizeof(building_information::defined)
+	+ sizeof(building_information::one_per_state)
 	+ sizeof(building_information::padding)
 	+ sizeof(building_information::padding2));
 inline std::string_view province_building_type_get_name(economy::province_building_type v) {

@@ -311,7 +311,7 @@ building_definition
 	sail                 value    none              discard
 	steam                value    none              discard
 	completion_size      value    none              discard
-	one_per_state        value    none              discard
+	one_per_state        value    bool              member
 	advanced_factory     value    none              discard
 	capital              value    none              discard
 	type                 value    text              member_fn

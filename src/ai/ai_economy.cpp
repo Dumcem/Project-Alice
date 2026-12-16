@@ -501,26 +501,8 @@ void update_ai_econ_construction(sys::state& state) {
 		if(budget - additional_expenses >= 0.f) {
 			project_provs.clear();
 			for(auto o : n.get_province_ownership()) {
-				if(!o.get_province().get_is_coast())
-					continue;
-				if(n != o.get_province().get_nation_from_province_control())
-					continue;
-
-				if(military::province_is_under_siege(state, o.get_province()))
-					continue;
-				if(o.get_province().get_building_level(uint8_t(economy::province_building_type::naval_base)) == 0 && o.get_province().get_state_membership().get_naval_base_is_taken())
-					continue;
-
-				int32_t current_lvl = o.get_province().get_building_level(uint8_t(economy::province_building_type::naval_base));
-				int32_t max_local_lvl = n.get_max_building_level(uint8_t(economy::province_building_type::naval_base));
-				int32_t min_build = int32_t(o.get_province().get_modifier_values(sys::provincial_mod_offsets::min_build_naval_base));
-
-				if(max_local_lvl - current_lvl - min_build <= 0)
-					continue;
-
-				if(!province::has_naval_base_being_built(state, o.get_province())) {
+				if(province::can_build_naval_base(state, o.get_province(), n))
 					project_provs.push_back(o.get_province().id);
-				}
 			}
 
 			auto cap = n.get_capital();
@@ -602,6 +584,9 @@ void update_ai_econ_construction(sys::state& state) {
 						return a.index() < b.index();
 				});
 				for(uint32_t j = 0; j < project_provs.size() && budget - additional_expenses > 0; ++j) {
+					// Earlier orders in this batch may already have reserved the state.
+					if(!province::state_allows_building(state, project_provs[j], econ_buildable[i].type))
+						continue;
 					auto sid = state.world.province_get_state_membership(project_provs[j]);
 					auto market = state.world.state_instance_get_market_from_local_market(sid);
 
@@ -671,6 +656,8 @@ void update_ai_econ_construction(sys::state& state) {
 			});
 
 			for(uint32_t i = 0; i < project_provs.size() && budget - additional_expenses > 0.f; ++i) {
+				if(!province::state_allows_building(state, project_provs[i], economy::province_building_type::fort))
+					continue;
 
 				auto sid = state.world.province_get_state_membership(project_provs[i]);
 				auto market = state.world.state_instance_get_market_from_local_market(sid.id);

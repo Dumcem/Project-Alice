@@ -64,6 +64,7 @@ float state_accepted_bureaucrat_size(sys::state& state, dcon::state_instance_id 
 // can we just do without this?
 // void update_state_administrative_efficiency(sys::state& state);
 
+bool state_allows_building(sys::state& state, dcon::province_id id, economy::province_building_type type);
 bool has_railroads_being_built(sys::state& state, dcon::province_id id);
 bool can_build_railroads(sys::state& state, dcon::province_id id, dcon::nation_id n);
 bool generic_can_build_railroads(sys::state& state, dcon::province_id id, dcon::nation_id n);

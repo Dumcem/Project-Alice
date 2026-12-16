@@ -136,9 +136,10 @@ void building_file::result(std::string_view name, building_definition&& res, err
 		});
 		context.state.economy_definitions.building_definitions[int32_t(t)].infrastructure = res.infrastructure;
 		context.state.economy_definitions.building_definitions[int32_t(t)].max_level = res.max_level;
+		context.state.economy_definitions.building_definitions[int32_t(t)].one_per_state = res.one_per_state;
 		context.state.economy_definitions.building_definitions[int32_t(t)].time = res.time;
 		context.state.economy_definitions.building_definitions[int32_t(t)].name = text::find_or_add_key(context.state, name, false);
-		if(res.next_to_add_p != 0) {
+		if(res.next_to_add_p != 0 || res.next_to_add_n != 0) {
 			context.state.economy_definitions.building_definitions[int32_t(t)].province_modifier = context.state.world.create_modifier();
 			context.state.world.modifier_set_province_values(context.state.economy_definitions.building_definitions[int32_t(t)].province_modifier,
 					res.peek_province_mod());

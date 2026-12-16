@@ -1295,6 +1295,7 @@ struct commodity_array {
 };
 
 struct building_definition : public modifier_base {
+	bool one_per_state = false;
 	int_vector colonial_points;
 	commodity_array goods_cost;
 	bool default_enabled = false;

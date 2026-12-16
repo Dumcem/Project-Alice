@@ -828,9 +828,52 @@ the verified Timeline invention values, including the 0.55 geographic factor,
 its reconstruction and independent shortage damage.
 [TGC qualification matrix](https://github.com/Dumcem/The-Grand-Combo/blob/master/docs/deployment/runtime_lab_matrix.md#candidato-timeline-0212)
 
+## Provincial buildings under review on tgc
+
+These working changes require a separate adoption decision. Neither the adopted
+checkpoint nor existing installations acquire these rules automatically.
+
+* A provincial building with either modifier list populated owns one modifier.
+  During reconstruction, each eligible land province contributes its level to
+  the owner's national calculation, even under hostile control. The scaled
+  vector path must read and update one owner at a time because adjacent lanes
+  can share an owner. Audit formerly dormant national effects and mixed
+  definitions when updating mods. The same accumulation path serves other
+  scaled provincial sources. Unscaled effects are outside this review.
+* For a flagged building, a new site requires a state instance and no other
+  completed or queued site of that type in the same instance. Enumerate the
+  definition's provinces and filter by actual membership. Existing sites,
+  including multiple inherited naval bases, may upgrade subject to normal
+  restrictions. A naval base without the flag retains Alice's legacy rule.
+  The command dispatcher validates at execution. The economic AI checks
+  reservations as it submits sorted candidates. Private railway investment
+  uses the generic railway check. No new persistent reservation is needed.
+* History and direct level grants can create exceptions. Ownership transfer
+  retains the existing cancellation of local projects. A surviving order
+  uses the current owner's maximum at delivery, without another state test.
+  Scripted grants and administrative changes can thus leave extra sites.
+  Preserve these distinctions when rebasing construction or ownership code.
+
+Run Catch filters `[building_modifiers]` and `[building_state]` with
+`[scripted_navy],[tgc_format]`. The optional `[building_cost]` fixture reports
+eligibility cost for two region sizes. Rebuild the generated parser before
+testing. Recheck real mod scenarios and saves before adoption.
+
+Release x64 on the b1273cf5 working base built Alice, AliceIncremental and
+tests_project. The selected 81 regressions, eight building cases and one
+timing case passed together (2,700 assertions). A synthetic compressed scenario
+round-tripped levels 7 and 8, the national effect and the state rule. Separate
+section tests restored pending construction. No real mod profile, multiplayer
+session or campaign was exercised. The adopted build remains unchanged.
+
 ## Scenario and save compatibility
 
-The consolidated branch and adopted checkpoint use scenario 195 and save 47.
+The working building revision uses scenario 196 and save 47. A former padding
+byte in the 104-byte building record carries one_per_state. Economy definitions
+now end the handwritten section and start the checksum input, including in
+the reduced scenario layout. Regenerate caches and match peer builds. Expect
+older saves to fail normal scenario checksum validation despite the unchanged
+save layout. The committed base b1273cf5 and adopted checkpoint use 195/47.
 The installed checkpoint uses 193/47. The intermediate research upkeep
 build used 194/47. Scenario 194 extends
 the binary unit modifier records and places source commodity amounts at

@@ -754,6 +754,31 @@ void restore_unsaved_values(sys::state& state) {
 	restore_cached_values(state);
 }
 
+// Only new sites compete for a state slot. History, grants and acquisitions
+// can leave multiple existing sites, all of which may still be upgraded.
+bool state_allows_building(sys::state& state, dcon::province_id id, economy::province_building_type type) {
+	auto index = uint8_t(type);
+	if(!state.economy_definitions.building_definitions[index].one_per_state) {
+		// Preserve the engine's legacy naval limit for mods without the flag.
+		return type != economy::province_building_type::naval_base || state.world.province_get_building_level(id, index) > 0
+			|| !state.world.province_get_state_membership(id).get_naval_base_is_taken();
+	}
+	if(state.world.province_get_building_level(id, index) > 0)
+		return true;
+
+	auto instance = state.world.province_get_state_membership(id);
+	if(!instance)
+		return false;
+	for(auto member : state.world.state_definition_get_abstract_state_membership(instance.get_definition())) {
+		auto other = member.get_province();
+		if(other.id == id || other.get_state_membership() != instance)
+			continue;
+		if(other.get_building_level(index) > 0 || has_province_building_being_built(state, other, type))
+			return false;
+	}
+	return true;
+}
+
 bool has_railroads_being_built(sys::state& state, dcon::province_id id) {
 	for(auto pb : state.world.province_get_province_building_construction(id)) {
 		if(economy::province_building_type(pb.get_type()) == economy::province_building_type::railroad)
@@ -773,7 +798,8 @@ bool generic_can_build_railroads(sys::state& state, dcon::province_id id, dcon::
 	int32_t min_build_railroad =
 			int32_t(state.world.province_get_modifier_values(id, sys::provincial_mod_offsets::min_build_railroad));
 
-	return (max_local_rails_lvl - current_rails_lvl - min_build_railroad > 0) && !has_railroads_being_built(state, id);
+	return (max_local_rails_lvl - current_rails_lvl - min_build_railroad > 0) && !has_railroads_being_built(state, id)
+		&& state_allows_building(state, id, economy::province_building_type::railroad);
 }
 bool can_build_railroads(sys::state& state, dcon::province_id id, dcon::nation_id n) {
 	auto owner = state.world.province_get_nation_from_province_ownership(id);
@@ -807,7 +833,8 @@ bool can_build_railroads(sys::state& state, dcon::province_id id, dcon::nation_i
 	int32_t min_build_railroad =
 			int32_t(state.world.province_get_modifier_values(id, sys::provincial_mod_offsets::min_build_railroad));
 
-	return (max_local_rails_lvl - current_rails_lvl - min_build_railroad > 0) && !has_railroads_being_built(state, id);
+	return (max_local_rails_lvl - current_rails_lvl - min_build_railroad > 0) && !has_railroads_being_built(state, id)
+		&& state_allows_building(state, id, economy::province_building_type::railroad);
 }
 bool has_fort_being_built(sys::state& state, dcon::province_id id) {
 	for(auto pb : state.world.province_get_province_building_construction(id)) {
@@ -828,7 +855,8 @@ bool can_build_fort(sys::state& state, dcon::province_id id, dcon::nation_id n) 
 	int32_t max_local_lvl = state.world.nation_get_max_building_level(n, uint8_t(economy::province_building_type::fort));
 	int32_t min_build = int32_t(state.world.province_get_modifier_values(id, sys::provincial_mod_offsets::min_build_fort));
 
-	return (max_local_lvl - current_lvl - min_build > 0) && !has_fort_being_built(state, id);
+	return (max_local_lvl - current_lvl - min_build > 0) && !has_fort_being_built(state, id)
+		&& state_allows_building(state, id, economy::province_building_type::fort);
 }
 bool has_naval_base_being_built(sys::state& state, dcon::province_id id) {
 	for(auto pb : state.world.province_get_province_building_construction(id)) {
@@ -847,13 +875,12 @@ bool can_build_naval_base(sys::state& state, dcon::province_id id, dcon::nation_
 	if(military::province_is_under_siege(state, id))
 		return false;
 
-	auto si = state.world.province_get_state_membership(id);
-
 	int32_t current_lvl = state.world.province_get_building_level(id, uint8_t(economy::province_building_type::naval_base));
 	int32_t max_local_lvl = state.world.nation_get_max_building_level(n, uint8_t(economy::province_building_type::naval_base));
 	int32_t min_build = int32_t(state.world.province_get_modifier_values(id, sys::provincial_mod_offsets::min_build_naval_base));
 
-	return (max_local_lvl - current_lvl - min_build > 0) && (current_lvl > 0 || !si.get_naval_base_is_taken()) && !has_naval_base_being_built(state, id);
+	return (max_local_lvl - current_lvl - min_build > 0) && !has_naval_base_being_built(state, id)
+		&& state_allows_building(state, id, economy::province_building_type::naval_base);
 }
 
 bool has_province_building_being_built(sys::state& state, dcon::province_id id, economy::province_building_type t) {
@@ -903,7 +930,8 @@ bool can_build_province_building(sys::state& state, dcon::province_id id, dcon::
 	} else if(t == economy::province_building_type::university) {
 		min_build = int32_t(state.world.province_get_modifier_values(id, sys::provincial_mod_offsets::min_build_university));
 	}
-	return (max_local_lvl - current_lvl - min_build > 0) && !has_province_building_being_built(state, id, t);
+	return (max_local_lvl - current_lvl - min_build > 0) && !has_province_building_being_built(state, id, t)
+		&& state_allows_building(state, id, t);
 }
 
 bool has_an_owner(sys::state& state, dcon::province_id id) {
@@ -1307,7 +1335,8 @@ void change_province_owner(sys::state& state, dcon::province_id id, dcon::nation
 			state.world.province_set_is_colonial(id, state.world.province_get_is_colonial(sc));
 			state.world.province_set_is_slave(id, state.world.province_get_is_slave(sc));
 			if(state.world.province_get_building_level(id, uint8_t(economy::province_building_type::naval_base)) > 0) {
-				if(state.world.state_instance_get_naval_base_is_taken(new_si)) {
+				if(state.world.state_instance_get_naval_base_is_taken(new_si)
+					&& !state.economy_definitions.building_definitions[uint8_t(economy::province_building_type::naval_base)].one_per_state) {
 					state.world.province_set_building_level(id, uint8_t(economy::province_building_type::naval_base), 0);
 				} else {
 					state.world.state_instance_set_naval_base_is_taken(new_si, true);
