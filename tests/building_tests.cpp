@@ -1,5 +1,6 @@
 #include "catch2/catch.hpp"
 #include "modifiers.hpp"
+#include "province_building_icons.hpp"
 #include "parsers.hpp"
 #include "serialization.hpp"
 #include "system_state.hpp"
@@ -168,3 +169,22 @@ TEST_CASE("Masked national effects accumulate each eligible province once", "[bu
 	CHECK(w.nation_get_modifier_values(f.owner, sys::national_mod_offsets::land_supply_speed_mul) == Approx(1.f));
 }
 } // namespace building_tests
+
+TEST_CASE("Building sprites follow their declarations and available frames", "[building_icons]") {
+	using namespace ui::building_icons;
+	for(auto slot : {"build_icon3", "build_icon4", "build_icon_bank", "build_icon_university"}) {
+		CHECK(identify(slot, "gfx_province_bank_strip") == kind::bank);
+		CHECK(identify(slot, "gfx_province_university_strip") == kind::university);
+		CHECK(identify(slot, "") == kind::unknown);
+	}
+	CHECK(identify("build_icon2", "gfx_province_infra_strip") == kind::unknown);
+	CHECK(identify("build_icon3", "custom") == kind::unknown);
+	CHECK(identify("build_icon_bank", "custom") == kind::bank);
+	CHECK(identify("build_icon_university", "custom") == kind::university);
+	for(uint8_t i = 0; i <= 8; ++i) {
+		CHECK(level_frame(i, 9) == i);
+		CHECK(level_frame(i, 7) == (i <= 6 ? i : 6));
+	}
+	CHECK(level_frame(8, 0) == 0);
+	CHECK(level_frame(9, 9) == 8);
+}

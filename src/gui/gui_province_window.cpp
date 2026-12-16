@@ -1,5 +1,6 @@
 #include "calendar_safety.hpp"
 #include "gui_province_window.hpp"
+#include "province_building_icons.hpp"
 #include "gui_common_elements.hpp"
 #include "demographics.hpp"
 #include "gui_element_types.hpp"
@@ -8,6 +9,7 @@
 #include "province.hpp"
 #include "system_state.hpp"
 #include "text.hpp"
+#include "text_utility.hpp"
 #include "gui_production_window.hpp"
 #include "gui_build_unit_large_window.hpp"
 #include "province_templates.hpp"
@@ -851,13 +853,24 @@ public:
 	}
 };
 
+static building_icons::kind building_icon_kind(sys::state& state, std::string_view name, dcon::gui_def_id id) {
+	auto const& element = state.ui_defs.gui[id];
+	if(element.get_element_type() != element_type::image || !element.data.image.gfx_object)
+		return building_icons::kind::unknown;
+	auto const& sprite = state.ui_defs.gfx[element.data.image.gfx_object];
+	if(!sprite.number_of_frames)
+		return building_icons::kind::unknown;
+	return building_icons::identify(name, text::lowercase_str(state.to_string_view(sprite.name)));
+}
+
 template<economy::province_building_type Value>
 class province_building_icon : public image_element_base {
 public:
 	void on_update(sys::state& state) noexcept override {
 		auto prov_id = retrieve<dcon::province_id>(state, parent);
 		auto fat_id = dcon::fatten(state.world, prov_id);
-		frame = fat_id.get_building_level(uint8_t(Value));
+		auto gfx = base_data.data.image.gfx_object;
+		frame = gfx ? building_icons::level_frame(fat_id.get_building_level(uint8_t(Value)), state.ui_defs.gfx[gfx].number_of_frames) : 0;
 	}
 
 	tooltip_behavior has_tooltip(sys::state& state) noexcept override {
@@ -977,20 +990,20 @@ class province_building_window : public window_element_base {
 	element_base* building_progress = nullptr;
 	element_base* expanding_text = nullptr;
 
-	std::string get_icon_name() noexcept {
+	bool matches_icon(sys::state& state, std::string_view name, dcon::gui_def_id id) const {
 		switch(Value) {
 		case economy::province_building_type::fort:
-			return "build_icon0";
+			return name == "build_icon0";
 		case economy::province_building_type::naval_base:
-			return "build_icon1";
+			return name == "build_icon1";
 		case economy::province_building_type::railroad:
-			return "build_icon2";
+			return name == "build_icon2";
 		case economy::province_building_type::bank:
-			return "build_icon3";
+			return building_icon_kind(state, name, id) == building_icons::kind::bank;
 		case economy::province_building_type::university:
-			return "build_icon4";
+			return building_icon_kind(state, name, id) == building_icons::kind::university;
 		default:
-			return "build_icon0";
+			return false;
 		}
 	}
 
@@ -1003,7 +1016,7 @@ class province_building_window : public window_element_base {
 
 public:
 	std::unique_ptr<element_base> make_child(sys::state& state, std::string_view name, dcon::gui_def_id id) noexcept override {
-		if(name == get_icon_name()) {
+		if(matches_icon(state, name, id)) {
 			return make_element_by_type<province_building_icon<Value>>(state, id);
 		} else if(name == "underconstruction_icon") {
 			auto ptr = make_element_by_type<image_element_base>(state, id);
@@ -1420,9 +1433,9 @@ public:
 			return make_element_by_type<province_view_foreign_building_icon<economy::province_building_type::naval_base>>(state, id);
 		} else if(name == "build_icon_infra") {
 			return make_element_by_type<province_view_foreign_building_icon<economy::province_building_type::railroad>>(state, id);
-		} else if(name == "build_icon_bank") {
+		} else if(building_icon_kind(state, name, id) == building_icons::kind::bank) {
 			return make_element_by_type<province_view_foreign_building_icon<economy::province_building_type::bank>>(state, id);
-		} else if(name == "build_icon_university") {
+		} else if(building_icon_kind(state, name, id) == building_icons::kind::university) {
 			return make_element_by_type<province_view_foreign_building_icon<economy::province_building_type::university>>(state, id);
 		} else if(name == "infra_progress_win") {
 			return make_element_by_type<rr_invest_inwdow>(state, id);
