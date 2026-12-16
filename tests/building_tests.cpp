@@ -132,4 +132,39 @@ TEST_CASE("Empty, local and mixed building modifiers use independent channels", 
 	CHECK(w.province_get_modifier_values(a, sys::provincial_mod_offsets::local_ship_build) == Approx(-0.1));
 	CHECK(w.province_get_modifier_values(b, sys::provincial_mod_offsets::local_rgo_output) == Approx(0.04));
 }
+TEST_CASE("Masked national effects accumulate each eligible province once", "[building_modifiers]") {
+	fixture f;
+	f.parse("college = { type = university research_points_modifier = 0.001 } "
+		"bank = { type = bank research_points_modifier = 0.002 land_supply_speed_mul = 1.25 }");
+	auto& w = f.state->world;
+	auto& defs = f.state->national_definitions;
+	defs.land_province = f.def(type::university).province_modifier;
+	for(int count : {1, 2, 4, 8, 34}) {
+		CAPTURE(count);
+		for(int i = 0; i < 34; ++i)
+			w.province_set_nation_from_province_ownership(f.land[i], i < count ? f.owner : f.other);
+		f.check(count * 0.001f, (34 - count) * 0.001f);
+	}
+
+	// Start at zero for the other owner. Interleave both owners, disabled
+	// lanes and an unowned province. Include the scaled building path.
+	defs.land_province = {};
+	defs.coastal = f.def(type::bank).province_modifier;
+	for(int i : {0, 2, 3, 5, 32, 33})
+		w.province_set_is_coast(f.land[i], true);
+	for(int i : {1, 3, 33})
+		w.province_set_nation_from_province_ownership(f.land[i], f.other);
+	w.province_set_nation_from_province_ownership(f.land[5], {});
+	f.level(f.land[0], type::university, 2);
+	f.level(f.land[1], type::university, 1);
+	for(int pass = 0; pass < 2; ++pass) {
+		f.check(0.008f, 0.005f);
+		CHECK(w.nation_get_modifier_values(f.owner, sys::national_mod_offsets::land_supply_speed_mul) == Approx(1.953125));
+		CHECK(w.nation_get_modifier_values(f.other, sys::national_mod_offsets::land_supply_speed_mul) == Approx(1.5625));
+	}
+	for(auto p : f.land)
+		w.province_set_is_coast(p, false);
+	f.check(0.002f, 0.001f);
+	CHECK(w.nation_get_modifier_values(f.owner, sys::national_mod_offsets::land_supply_speed_mul) == Approx(1.f));
+}
 } // namespace building_tests

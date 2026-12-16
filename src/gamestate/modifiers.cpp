@@ -80,17 +80,19 @@ void ve_apply_masked_modifier_values_to_nation(sys::state& state, nation_ids tar
 		auto fixed_offset = nat_values.offsets[i];
 		auto modifier_amount = nat_values.values[i];
 		const auto& metadata = sys::national_modifier_metadata[fixed_offset.index()];
-		auto current_val = state.world.nation_get_modifier_values(target_nations, fixed_offset);
-		auto new_vals = ve::select(metadata.op == sys::modifier_operation::add, current_val + modifier_amount, current_val * modifier_amount);
 		if constexpr(use_ve_apply) {
-			ve::apply([&](dcon::nation_id nation, float new_val, bool apply) {
-				if(apply) {
-					state.world.nation_set_modifier_values(target_nations, fixed_offset, new_val);
-				}
-
-			},target_nations, new_vals, mask);
-		}
-		else {
+			// A batch of provinces may contain the same owner more than once.
+			ve::apply([&](dcon::nation_id nation, bool apply) {
+				if(!apply)
+					return;
+				auto current = state.world.nation_get_modifier_values(nation, fixed_offset);
+				auto value = metadata.op == sys::modifier_operation::add
+					? current + modifier_amount : current * modifier_amount;
+				state.world.nation_set_modifier_values(nation, fixed_offset, value);
+			}, target_nations, mask);
+		} else {
+			auto current_val = state.world.nation_get_modifier_values(target_nations, fixed_offset);
+			auto new_vals = ve::select(metadata.op == sys::modifier_operation::add, current_val + modifier_amount, current_val * modifier_amount);
 			state.world.nation_set_modifier_values(target_nations, fixed_offset, ve::select(mask, new_vals, current_val));
 		}
 	}
