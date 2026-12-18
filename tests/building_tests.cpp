@@ -156,6 +156,9 @@ TEST_CASE("Masked national effects accumulate each eligible province once", "[bu
 	for(int i : {1, 3, 33})
 		w.province_set_nation_from_province_ownership(f.land[i], f.other);
 	w.province_set_nation_from_province_ownership(f.land[5], {});
+	// National reset uses cached counts to seed multiplicative identities.
+	w.nation_set_owned_province_count(f.owner, 30);
+	w.nation_set_owned_province_count(f.other, 3);
 	f.level(f.land[0], type::university, 2);
 	f.level(f.land[1], type::university, 1);
 	for(int pass = 0; pass < 2; ++pass) {
