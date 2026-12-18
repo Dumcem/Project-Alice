@@ -1072,3 +1072,13 @@ Both deployed Alice profiles retain the qualified recap scripts. At
 adoption, regenerate the scenarios with the corrected localisation CSV
 and verify the package and launcher against the selected revision.
 The adopted checkpoint remains 2937c7168f2fedbd24a434a9dd9f3b8ee0020e49.
+
+## Cultural candidate 06.09
+
+Development base b1273cf5, adopted runtime 2937c716. Candidate 2955e596 uses scenario 196 and save 47. Rebuild scenarios and verify the checksum. Never select a stale AliceSSE or Alice512 beside the Release SSE package.
+
+55e6b674 preserves national-only and mixed building effects and reserves sites per state and type. Ownership governs national credit. Existing sites remain upgradeable, including inherited naval bases. Review differences with native multisite rules separately. 7d741de5 folds valid masked lanes in order using the latest owner value and the operation metadata. The 34-province reproducer now yields 0.034 instead of 0.009. This synthetic difference does not measure campaign impact. The test seeds cached ownership counts for multiplicative resets. c0c091d7 resolves declared economic sprites in domestic and foreign slots and bounds level frames. Unknown numbered resources have no safe semantic fallback. Do not infer tooltip accuracy from frame tests.
+
+Run Catch filters [building_modifiers],[building_state],[building_icons],[building_cost] in Release SSE and Debug. Recheck mixed owners, unowned and inactive lanes, repeated rebuilds, queues, inherited upgrades and reload. Generic accumulation and binding fixes merit upstream review after testing other layouts and modifiers. Seek agreement first on serialization and naval policy for state limits. Keep TGC values separate. No submission or adoption implied.
+
+With The Grand Combo b91b1ccb8 both fresh format-196 scenarios generated and loaded. The engine exited normally after two responsive samples per profile. Diagnostics matched 02.12 byte for byte. A separate Core test process read 175 technologies, 623 inventions and six university unlocks, then crashed before the first order. Its harness omitted fill_unsaved_data after loading. This does not establish a crash in the packaged game. The isolated order and mask fixtures passed. Visual confirmation of high frames and foreign tooltips remains outstanding.
