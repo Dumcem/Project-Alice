@@ -7340,43 +7340,39 @@ void tf_can_build_in_province_naval_base_yes_limit_this_nation(TRIGGER_DISPLAY_P
 	text::close_layout_box(layout, box);
 }
 void tf_can_build_railway_in_capital_yes_whole_state_yes_limit(TRIGGER_DISPLAY_PARAMS) {
-	// stub: virtually unused
 	auto box = text::open_layout_box(layout, indentation);
 	make_condition(tval, ws, layout, primary_slot, this_slot, from_slot, indentation, show_condition, desaturate, box);
 	if((tval[0] & trigger::association_mask) == trigger::association_eq)
-		text::add_to_layout_box(ws, layout, box, text::produce_simple_string(ws, "always"));
+		text::add_to_layout_box(ws, layout, box, text::produce_simple_string(ws, "alice_rail_grant_state_world"));
 	else
-		text::add_to_layout_box(ws, layout, box, text::produce_simple_string(ws, "never"));
+		text::add_to_layout_box(ws, layout, box, text::produce_simple_string(ws, "alice_rail_grant_state_world_no"));
 	text::close_layout_box(layout, box);
 }
 void tf_can_build_railway_in_capital_yes_whole_state_no_limit(TRIGGER_DISPLAY_PARAMS) {
-	// stub: virtually unused
 	auto box = text::open_layout_box(layout, indentation);
 	make_condition(tval, ws, layout, primary_slot, this_slot, from_slot, indentation, show_condition, desaturate, box);
 	if((tval[0] & trigger::association_mask) == trigger::association_eq)
-		text::add_to_layout_box(ws, layout, box, text::produce_simple_string(ws, "always"));
+		text::add_to_layout_box(ws, layout, box, text::produce_simple_string(ws, "alice_rail_grant_state"));
 	else
-		text::add_to_layout_box(ws, layout, box, text::produce_simple_string(ws, "never"));
+		text::add_to_layout_box(ws, layout, box, text::produce_simple_string(ws, "alice_rail_grant_state_no"));
 	text::close_layout_box(layout, box);
 }
 void tf_can_build_railway_in_capital_no_whole_state_yes_limit(TRIGGER_DISPLAY_PARAMS) {
-	// stub: virtually unused
 	auto box = text::open_layout_box(layout, indentation);
 	make_condition(tval, ws, layout, primary_slot, this_slot, from_slot, indentation, show_condition, desaturate, box);
 	if((tval[0] & trigger::association_mask) == trigger::association_eq)
-		text::add_to_layout_box(ws, layout, box, text::produce_simple_string(ws, "always"));
+		text::add_to_layout_box(ws, layout, box, text::produce_simple_string(ws, "alice_rail_grant_capital_world"));
 	else
-		text::add_to_layout_box(ws, layout, box, text::produce_simple_string(ws, "never"));
+		text::add_to_layout_box(ws, layout, box, text::produce_simple_string(ws, "alice_rail_grant_capital_world_no"));
 	text::close_layout_box(layout, box);
 }
 void tf_can_build_railway_in_capital_no_whole_state_no_limit(TRIGGER_DISPLAY_PARAMS) {
-	// stub: virtually unused
 	auto box = text::open_layout_box(layout, indentation);
 	make_condition(tval, ws, layout, primary_slot, this_slot, from_slot, indentation, show_condition, desaturate, box);
 	if((tval[0] & trigger::association_mask) == trigger::association_eq)
-		text::add_to_layout_box(ws, layout, box, text::produce_simple_string(ws, "always"));
+		text::add_to_layout_box(ws, layout, box, text::produce_simple_string(ws, "alice_rail_grant_capital"));
 	else
-		text::add_to_layout_box(ws, layout, box, text::produce_simple_string(ws, "never"));
+		text::add_to_layout_box(ws, layout, box, text::produce_simple_string(ws, "alice_rail_grant_capital_no"));
 	text::close_layout_box(layout, box);
 }
 void tf_can_build_fort_in_capital_yes_whole_state_yes_limit(TRIGGER_DISPLAY_PARAMS) {

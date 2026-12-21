@@ -1227,6 +1227,11 @@ inline bool f_build_check(sys::state* state, int32_t nation, int32_t province_in
 		dcon::nation_id{dcon::nation_id::value_base_t(nation)}, Type);
 }
 
+inline bool f_capital_railway(sys::state* state, int32_t flags, int32_t nation) {
+	return province::can_grant_capital_railway(*state, dcon::nation_id{dcon::nation_id::value_base_t(nation)},
+		(flags & 2) != 0, (flags & 1) != 0);
+}
+
 template<auto Check>
 inline int32_t* f_build_check_b(fif::state_stack& s, int32_t* p, fif::environment* e) {
 	if(fif::typechecking_mode(e->mode)) {
@@ -1467,6 +1472,7 @@ inline void common_fif_environment(sys::state& state, fif::environment& env) {
 	fif::add_import("can-build-naval-base?", (void *) f_build_check<economy::province_building_type::naval_base>, f_build_check_b<f_build_check<economy::province_building_type::naval_base>>, { fif::fif_i32, fif::fif_i32, fif::fif_opaque_ptr }, { fif::fif_bool }, env);
 	fif::add_import("can-build-fort?", (void *) f_build_check<economy::province_building_type::fort>, f_build_check_b<f_build_check<economy::province_building_type::fort>>, { fif::fif_i32, fif::fif_i32, fif::fif_opaque_ptr }, { fif::fif_bool }, env);
 	fif::add_import("can-build-railroad?", (void *) f_build_check<economy::province_building_type::railroad>, f_build_check_b<f_build_check<economy::province_building_type::railroad>>, { fif::fif_i32, fif::fif_i32, fif::fif_opaque_ptr }, { fif::fif_bool }, env);
+	fif::add_import("capital-railway?", (void *) f_capital_railway, f_build_check_b<f_capital_railway>, { fif::fif_i32, fif::fif_i32, fif::fif_opaque_ptr }, { fif::fif_bool }, env);
 	fif::add_import("ranked-nation-array", (void *) f_ranked_nations, f_ranked_nations_b, { fif::fif_opaque_ptr }, { fif::fif_opaque_ptr }, env);
 	fif::add_import("has-named-party?", (void*)f_party_name, f_party_name_b, { fif::fif_i32, fif::fif_i32, fif::fif_i32, fif::fif_opaque_ptr }, { fif::fif_bool }, env);
 	fif::add_import("has-positioned-party?", (void*)f_party_pos, f_party_pos_b, { fif::fif_i32, fif::fif_i32, fif::fif_i32, fif::fif_opaque_ptr }, { fif::fif_bool }, env);

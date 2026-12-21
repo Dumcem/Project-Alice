@@ -824,6 +824,60 @@ bool script_can_build(sys::state& state, dcon::province_id id, dcon::nation_id n
 		&& !has_province_building_being_built(state, id, type) && state_allows_building(state, id, type);
 }
 
+// Special grant, independent of party rules and construction costs.
+static bool capital_railway(sys::state& state, dcon::nation_id n, bool whole, bool world_limit, bool apply) {
+	constexpr auto rail = economy::province_building_type::railroad;
+	auto& w = state.world;
+	if(!n)
+		return false;
+	auto capital = w.nation_get_capital(n);
+	if(!capital || w.province_get_nation_from_province_ownership(capital) != n)
+		return false;
+	int32_t ceiling = building_ceiling(state, rail);
+	int32_t capacity = w.nation_get_is_civilized(n) ? w.nation_get_max_building_level(n, uint8_t(rail)) : ceiling;
+	if(world_limit) {
+		auto rebels = w.national_identity_get_nation_from_identity_holder(state.national_definitions.rebel_id);
+		int32_t best = 0;
+		w.for_each_nation([&](dcon::nation_id country) {
+			auto owned = w.nation_get_province_ownership(country);
+			if(country != rebels && owned.begin() != owned.end())
+				best = std::max(best, int32_t(w.nation_get_max_building_level(country, uint8_t(rail))));
+		});
+		if(best > 0)
+			ceiling = std::min(ceiling, best);
+	}
+	bool found = false;
+	auto visit = [&](dcon::province_id p) {
+		if((found && !apply) || w.province_get_nation_from_province_ownership(p) != n
+				|| w.province_get_nation_from_province_control(p) != n || military::province_is_under_siege(state, p)
+				|| has_railroads_being_built(state, p) || !state_allows_building(state, p, rail))
+			return;
+		int32_t level = w.province_get_building_level(p, uint8_t(rail));
+		if(level >= ceiling || level + building_penalty(state, p, rail) >= capacity)
+			return;
+		found = true;
+		if(apply)
+			w.province_set_building_level(p, uint8_t(rail), uint8_t(level + 1));
+	};
+	if(whole) {
+		auto instance = w.province_get_state_membership(capital);
+		if(instance)
+			for_each_province_in_state_instance(state, instance, visit);
+	} else {
+		visit(capital);
+	}
+	return found;
+}
+
+bool can_grant_capital_railway(sys::state& state, dcon::nation_id n, bool whole, bool world_limit) {
+	return capital_railway(state, n, whole, world_limit, false);
+}
+
+void grant_capital_railway(sys::state& state, dcon::nation_id n, bool whole, bool world_limit) {
+	if(capital_railway(state, n, whole, world_limit, true))
+		state.railroad_built.store(true, std::memory_order::release);
+}
+
 bool generic_can_build_railroads(sys::state& state, dcon::province_id id, dcon::nation_id n) {
 	if(n != state.world.province_get_nation_from_province_control(id))
 		return false;

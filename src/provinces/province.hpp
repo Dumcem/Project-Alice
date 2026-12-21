@@ -68,6 +68,8 @@ int32_t building_ceiling(sys::state& state, economy::province_building_type type
 int32_t building_penalty(sys::state& state, dcon::province_id id, economy::province_building_type type);
 bool level_available(sys::state& state, dcon::province_id id, dcon::nation_id n, economy::province_building_type type, bool completion = false);
 bool script_can_build(sys::state& state, dcon::province_id id, dcon::nation_id n, economy::province_building_type type);
+bool can_grant_capital_railway(sys::state& state, dcon::nation_id n, bool whole, bool world_limit);
+void grant_capital_railway(sys::state& state, dcon::nation_id n, bool whole, bool world_limit);
 bool state_allows_building(sys::state& state, dcon::province_id id, economy::province_building_type type);
 bool has_railroads_being_built(sys::state& state, dcon::province_id id);
 bool can_build_railroads(sys::state& state, dcon::province_id id, dcon::nation_id n);

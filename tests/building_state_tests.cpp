@@ -373,6 +373,68 @@ TEST_CASE("All construction paths observe positive declared maxima", "[building_
 	CHECK(economy::estimate_private_investment_province(*f.state, f.owner, 0.f).empty());
 }
 
+TEST_CASE("Capital railway triggers and grants select the same state and world limit", "[building_state]") {
+	for(bool whole : {false, true}) for(bool limit : {false, true}) {
+		CAPTURE(whole, limit);
+		sites f;
+		auto& s = *f.state;
+		auto& w = s.world;
+		constexpr auto rail = uint8_t(type::railroad);
+		f.parse("rail = { type = infrastructure max_level = 12 }");
+		f.add_state(f.region, f.other, 3, 1);
+		w.nation_set_capital(f.owner, f.land[0]);
+		w.nation_set_max_building_level(f.other, rail, 2);
+		w.nation_set_max_building_level(w.create_nation(), rail, 15);
+		f.level(f.land[0], type::railroad, 2);
+		w.province_set_modifier_values(f.land[1], sys::provincial_mod_offsets::min_build_railroad, 11.f);
+		auto order = w.force_create_province_building_construction(f.land[2], f.owner);
+		w.province_building_construction_set_type(order, rail);
+		using slot = trigger::slot_contents;
+		parsers::scenario_building_context outer{s};
+		parsers::error_handler errors("capital railway");
+		std::string script = std::string("build_railway_in_capital = { in_whole_capital_state = ") + (whole ? "yes" : "no")
+			+ " limit_to_world_greatest_level = " + (limit ? "yes" : "no") + " }";
+		std::string condition = "can_" + script;
+		parsers::token_generator test(condition.data(), condition.data() + condition.size());
+		parsers::trigger_building_context tc(outer, slot::nation, slot::nation, slot::empty);
+		auto key = parsers::make_trigger(test, errors, tc);
+		parsers::token_generator grant(script.data(), script.data() + script.size());
+		parsers::effect_building_context ec(outer, slot::nation, slot::nation, slot::empty);
+		auto effect_key = parsers::make_effect(grant, errors, ec);
+		INFO(errors.accumulated_errors);
+		REQUIRE(errors.accumulated_errors.empty());
+		auto id = trigger::to_generic(f.owner);
+		auto eligible = [&]() { return trigger::evaluate(s, key, id, id, 0); };
+		w.nation_set_is_civilized(f.owner, true);
+		CHECK_FALSE(eligible());
+		w.nation_set_is_civilized(f.owner, false);
+		CHECK(eligible() == (whole || !limit));
+		auto env = std::make_unique<fif::environment>();
+		std::string error;
+		env->report_error = [&](std::string_view e) { error += e; };
+		fif::common_fif_environment(s, *env);
+		fif::interpreter_stack stack;
+		auto code = std::to_string(f.owner.index()) + " >nation_id " + fif_trigger::evaluate(s, key);
+		fif::run_fif_interpreter(*env, code, stack);
+		INFO(error);
+		REQUIRE(error.empty());
+		REQUIRE(stack.main_size() == size_t(2));
+		CHECK(bool(stack.main_data_back(0)) == eligible());
+		effect::execute(s, effect_key, id, id, 0, 1, 2);
+		CHECK(w.province_get_building_level(f.land[0], rail) == (limit ? 2 : 3));
+		CHECK(w.province_get_building_level(f.land[1], rail) == int(whole));
+		CHECK(w.province_get_building_level(f.land[2], rail) == 0);
+		CHECK(w.province_get_building_level(f.land[3], rail) == 0);
+		w.province_set_nation_from_province_control(f.land[0], f.other);
+		CHECK_FALSE(eligible());
+		w.province_set_nation_from_province_control(f.land[0], f.owner);
+		w.nation_set_max_building_level(f.other, rail, 0);
+		CHECK(eligible());
+		f.level(f.land[0], type::railroad, 12);
+		CHECK_FALSE(eligible());
+	}
+}
+
 TEST_CASE("Province build predicates use the correct nation in both interpreters", "[building_state]") {
 	sites f;
 	auto& s = *f.state;

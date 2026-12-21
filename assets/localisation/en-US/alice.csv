@@ -1163,6 +1163,14 @@ alice_national_identity_select_title;Select national identity
 press_esc_to_cancel;Press ?YESC?! to cancel
 fort_build_tt_1;The province is under your control
 fort_build_tt_2;The province is not under siege
+alice_rail_grant_state_world;A railroad level can be granted in the capital state under the world technology limit
+alice_rail_grant_state_world_no;A railroad level cannot be granted in the capital state under the world technology limit
+alice_rail_grant_state;A railroad level can be granted in the capital state
+alice_rail_grant_state_no;A railroad level cannot be granted in the capital state
+alice_rail_grant_capital_world;A railroad level can be granted in the capital province under the world technology limit
+alice_rail_grant_capital_world_no;A railroad level cannot be granted in the capital province under the world technology limit
+alice_rail_grant_capital;A railroad level can be granted in the capital province
+alice_rail_grant_capital_no;A railroad level cannot be granted in the capital province
 alice_building_eligible;You can start construction here
 alice_building_ceiling;Current level ($x$) is below the building limit ($y$)
 fort_build_tt_3;The current level, $x$, plus the province's difficulty level, $n$, is less than your current max level, $y$

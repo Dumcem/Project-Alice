@@ -3398,16 +3398,16 @@ TRIGGER_FUNCTION(tf_can_build_in_province_naval_base_yes_limit_this_nation) {
 	return ">r dup >index r> swap >r dup >index r> state-ptr @ can-build-naval-base? " + truth_inversion(tval[0]);
 }
 TRIGGER_FUNCTION(tf_can_build_railway_in_capital_yes_whole_state_yes_limit) {
-	return "true " + truth_inversion(tval[0]);
+	return "dup >index 3 state-ptr @ capital-railway? " + truth_inversion(tval[0]);
 }
 TRIGGER_FUNCTION(tf_can_build_railway_in_capital_yes_whole_state_no_limit) {
-	return "true " + truth_inversion(tval[0]);
+	return "dup >index 2 state-ptr @ capital-railway? " + truth_inversion(tval[0]);
 }
 TRIGGER_FUNCTION(tf_can_build_railway_in_capital_no_whole_state_yes_limit) {
-	return "true " + truth_inversion(tval[0]);
+	return "dup >index 1 state-ptr @ capital-railway? " + truth_inversion(tval[0]);
 }
 TRIGGER_FUNCTION(tf_can_build_railway_in_capital_no_whole_state_no_limit) {
-	return "true " + truth_inversion(tval[0]);
+	return "dup >index 0 state-ptr @ capital-railway? " + truth_inversion(tval[0]);
 }
 TRIGGER_FUNCTION(tf_can_build_fort_in_capital_yes_whole_state_yes_limit) {
 	return "true " + truth_inversion(tval[0]);

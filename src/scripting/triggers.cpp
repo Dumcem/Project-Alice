@@ -5459,20 +5459,24 @@ TRIGGER_FUNCTION(tf_can_build_in_province_naval_base_yes_limit_this_nation) {
 	}, to_prov(primary_slot), to_nation(this_slot)));
 }
 TRIGGER_FUNCTION(tf_can_build_railway_in_capital_yes_whole_state_yes_limit) {
-	// stub: virtually unused
-	return compare_to_true(tval[0], true);
+	return compare_to_true(tval[0], ve::apply([&](dcon::nation_id n) {
+		return province::can_grant_capital_railway(ws, n, true, true);
+	}, to_nation(primary_slot)));
 }
 TRIGGER_FUNCTION(tf_can_build_railway_in_capital_yes_whole_state_no_limit) {
-	// stub: virtually unused
-	return compare_to_true(tval[0], true);
+	return compare_to_true(tval[0], ve::apply([&](dcon::nation_id n) {
+		return province::can_grant_capital_railway(ws, n, true, false);
+	}, to_nation(primary_slot)));
 }
 TRIGGER_FUNCTION(tf_can_build_railway_in_capital_no_whole_state_yes_limit) {
-	// stub: virtually unused
-	return compare_to_true(tval[0], true);
+	return compare_to_true(tval[0], ve::apply([&](dcon::nation_id n) {
+		return province::can_grant_capital_railway(ws, n, false, true);
+	}, to_nation(primary_slot)));
 }
 TRIGGER_FUNCTION(tf_can_build_railway_in_capital_no_whole_state_no_limit) {
-	// stub: virtually unused
-	return compare_to_true(tval[0], true);
+	return compare_to_true(tval[0], ve::apply([&](dcon::nation_id n) {
+		return province::can_grant_capital_railway(ws, n, false, false);
+	}, to_nation(primary_slot)));
 }
 TRIGGER_FUNCTION(tf_can_build_fort_in_capital_yes_whole_state_yes_limit) {
 	// stub: virtually unused

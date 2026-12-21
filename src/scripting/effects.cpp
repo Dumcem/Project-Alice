@@ -5047,51 +5047,19 @@ uint32_t ef_party_loyalty_province(EFFECT_PARAMTERS) {
 }
 
 uint32_t ef_build_railway_in_capital_yes_whole_state_yes_limit(EFFECT_PARAMTERS) {
-	auto c = ws.world.nation_get_capital(trigger::to_nation(primary_slot));
-	auto cs = ws.world.province_get_state_membership(c);
-	province::for_each_province_in_state_instance(ws, cs, [&](dcon::province_id p) {
-		if(ws.world.province_get_modifier_values(p, sys::provincial_mod_offsets::min_build_railroad) <= 1.0f) {
-			auto& current = ws.world.province_get_building_level(p, uint8_t(economy::province_building_type::railroad));
-			ws.world.province_set_building_level(p, uint8_t(economy::province_building_type::railroad), uint8_t(current + uint8_t(1)));
-		}
-			
-	});
-	ws.railroad_built.store(true, std::memory_order::release);
+	province::grant_capital_railway(ws, trigger::to_nation(primary_slot), true, true);
 	return 0;
 }
 uint32_t ef_build_railway_in_capital_yes_whole_state_no_limit(EFFECT_PARAMTERS) {
-	auto c = ws.world.nation_get_capital(trigger::to_nation(primary_slot));
-	auto cs = ws.world.province_get_state_membership(c);
-	province::for_each_province_in_state_instance(ws, cs, [&](dcon::province_id p) {
-		if(ws.world.province_get_modifier_values(p, sys::provincial_mod_offsets::min_build_railroad) <= 1.0f) {
-			auto& current = ws.world.province_get_building_level(p, uint8_t(economy::province_building_type::railroad));
-			ws.world.province_set_building_level(p, uint8_t(economy::province_building_type::railroad), uint8_t(current + uint8_t(1)));
-		}
-			
-	});
-	ws.railroad_built.store(true, std::memory_order::release);
+	province::grant_capital_railway(ws, trigger::to_nation(primary_slot), true, false);
 	return 0;
 }
 uint32_t ef_build_railway_in_capital_no_whole_state_yes_limit(EFFECT_PARAMTERS) {
-	auto c = ws.world.nation_get_capital(trigger::to_nation(primary_slot));
-	if(c) {
-		if(ws.world.province_get_modifier_values(c, sys::provincial_mod_offsets::min_build_railroad) <= 1.0f) {
-			auto& current = ws.world.province_get_building_level(c, uint8_t(economy::province_building_type::railroad));
-			ws.world.province_set_building_level(c, uint8_t(economy::province_building_type::railroad), uint8_t(current + uint8_t(1)));
-			ws.railroad_built.store(true, std::memory_order::release);
-		}
-	}
+	province::grant_capital_railway(ws, trigger::to_nation(primary_slot), false, true);
 	return 0;
 }
 uint32_t ef_build_railway_in_capital_no_whole_state_no_limit(EFFECT_PARAMTERS) {
-	auto c = ws.world.nation_get_capital(trigger::to_nation(primary_slot));
-	if(c) {
-		if(ws.world.province_get_modifier_values(c, sys::provincial_mod_offsets::min_build_railroad) <= 1.0f) {
-			auto& current = ws.world.province_get_building_level(c, uint8_t(economy::province_building_type::railroad));
-			ws.world.province_set_building_level(c, uint8_t(economy::province_building_type::railroad), uint8_t(current + uint8_t(1)));
-			ws.railroad_built.store(true, std::memory_order::release);
-		}
-	}
+	province::grant_capital_railway(ws, trigger::to_nation(primary_slot), false, false);
 	return 0;
 }
 uint32_t ef_build_fort_in_capital_yes_whole_state_yes_limit(EFFECT_PARAMTERS) {
