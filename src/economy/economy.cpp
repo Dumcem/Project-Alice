@@ -2731,6 +2731,8 @@ void run_private_investment(sys::state& state) {
 				auto province_constr = estimate_private_investment_province(state, n, est_private_const_spending);
 
 				for(auto const& r : province_constr) {
+					if(r.type == province_building_type::railroad && !province::generic_can_build_railroads(state, r.province, r.nation))
+						continue;
 					auto new_rr = fatten(
 						state.world,
 						state.world.force_create_province_building_construction(r.province, r.nation)

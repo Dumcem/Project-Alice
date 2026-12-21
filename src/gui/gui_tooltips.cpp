@@ -1,3 +1,4 @@
+#include "commands.hpp"
 #include "gui_tooltips.hpp"
 #include "province.hpp"
 #include "system_state.hpp"
@@ -221,7 +222,7 @@ void province_building_effect_tooltip(sys::state& state, text::columnar_layout& 
 		text::add_to_layout_box(state, contents, box, text::produce_simple_string(state, "infrastructure"), text::text_color::white);
 		text::add_to_layout_box(state, contents, box, std::string_view{ ":" }, text::text_color::white);
 		text::add_space_to_layout_box(state, contents, box);
-		text::add_to_layout_box(state, contents, box, text::fp_percentage{ def.infrastructure }, text::text_color::green);
+		text::add_to_layout_box(state, contents, box, text::fp_percentage{ def.infrastructure * level }, text::text_color::green);
 		text::close_layout_box(contents, box);
 	}
 }
@@ -250,45 +251,25 @@ void province_building_construction_tooltip(sys::state& state, text::columnar_la
 	text::add_line(state, contents, "alice_building_conditions");
 	int32_t current_lvl = state.world.province_get_building_level(p, uint8_t(bt));
 	int32_t max_local_lvl = state.world.nation_get_max_building_level(state.local_player_nation, uint8_t(bt));
-	if(bt == economy::province_building_type::fort) {
-		text::add_line_with_condition(state, contents, "fort_build_tt_1", state.world.province_get_nation_from_province_control(p) == state.local_player_nation);
-		text::add_line_with_condition(state, contents, "fort_build_tt_2", !military::province_is_under_siege(state, p));
-
-		int32_t min_build = int32_t(state.world.province_get_modifier_values(p, sys::provincial_mod_offsets::min_build_fort));
-		text::add_line_with_condition(state, contents, "fort_build_tt_3", (max_local_lvl - current_lvl - min_build > 0), text::variable_type::x, int64_t(current_lvl), text::variable_type::n, int64_t(min_build), text::variable_type::y, int64_t(max_local_lvl));
-
-	} else if(bt == economy::province_building_type::naval_base) {
-		text::add_line_with_condition(state, contents, "fort_build_tt_1", state.world.province_get_nation_from_province_control(p) == state.local_player_nation);
-		text::add_line_with_condition(state, contents, "fort_build_tt_2", !military::province_is_under_siege(state, p));
+	int32_t penalty = province::building_penalty(state, p, bt);
+	text::add_line_with_condition(state, contents, "fort_build_tt_1", state.world.province_get_nation_from_province_control(p) == state.local_player_nation);
+	text::add_line_with_condition(state, contents, "fort_build_tt_2", !military::province_is_under_siege(state, p));
+	if(bt == economy::province_building_type::naval_base) {
 		text::add_line_with_condition(state, contents, "nb_build_tt_1", state.world.province_get_is_coast(p));
-
-		int32_t min_build = int32_t(state.world.province_get_modifier_values(p, sys::provincial_mod_offsets::min_build_naval_base));
-
 		text::add_line_with_condition(state, contents, "nb_build_tt_2", province::state_allows_building(state, p, bt));
-
-		text::add_line_with_condition(state, contents, "fort_build_tt_3", (max_local_lvl - current_lvl - min_build > 0), text::variable_type::x, int64_t(current_lvl), text::variable_type::n, int64_t(min_build), text::variable_type::y, int64_t(max_local_lvl));
-
-	} else {
-		text::add_line_with_condition(state, contents, "fort_build_tt_1", state.world.province_get_nation_from_province_control(p) == state.local_player_nation);
-		text::add_line_with_condition(state, contents, "fort_build_tt_2", !military::province_is_under_siege(state, p));
-
+	} else if(bt == economy::province_building_type::railroad) {
 		auto rules = state.world.nation_get_combined_issue_rules(state.local_player_nation);
 		text::add_line_with_condition(state, contents, "rr_build_tt_1", (rules & issue_rule::build_railway) != 0);
-
-		int32_t min_build = 0;
-		if(bt == economy::province_building_type::railroad) {
-			min_build = int32_t(state.world.province_get_modifier_values(p, sys::provincial_mod_offsets::min_build_railroad));
-		} else if(bt == economy::province_building_type::bank) {
-			min_build = int32_t(state.world.province_get_modifier_values(p, sys::provincial_mod_offsets::min_build_bank));
-		} else if(bt == economy::province_building_type::university) {
-			min_build = int32_t(state.world.province_get_modifier_values(p, sys::provincial_mod_offsets::min_build_university));
-		}
-		text::add_line_with_condition(state, contents, "fort_build_tt_3", (max_local_lvl - current_lvl - min_build > 0), text::variable_type::x, int64_t(current_lvl), text::variable_type::n, int64_t(min_build), text::variable_type::y, int64_t(max_local_lvl));
 	}
-
+	text::add_line_with_condition(state, contents, "fort_build_tt_3", current_lvl + penalty < max_local_lvl,
+		text::variable_type::x, int64_t(current_lvl), text::variable_type::n, int64_t(penalty), text::variable_type::y, int64_t(max_local_lvl));
+	auto maximum = province::building_ceiling(state, bt);
+	text::add_line_with_condition(state, contents, "alice_building_ceiling", current_lvl < maximum,
+		text::variable_type::x, int64_t(current_lvl), text::variable_type::y, int64_t(maximum));
+	text::add_line_with_condition(state, contents, "alice_building_eligible",
+		command::can_begin_province_building_construction(state, state.local_player_nation, p, bt));
 	text::add_line_break_to_layout(state, contents);
 	text::add_line(state, contents, "alice_province_building_build");
-
 	text::add_line_break_to_layout(state, contents);
 	text::add_line(state, contents, "alice_construction_cost");
 

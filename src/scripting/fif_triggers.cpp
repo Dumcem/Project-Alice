@@ -3362,44 +3362,28 @@ TRIGGER_FUNCTION(tf_party_loyalty_from_province_scope_province) {
 	return "dup " + value_to_string(trigger::payload(tval[2]).ideo_id.index()) + " >ideology_id party_loyalty @" + value_to_string(trigger::payload(tval[1]).signed_value) + ".0 " + compare_values(tval[0]);
 }
 TRIGGER_FUNCTION(tf_can_build_in_province_railroad_no_limit_from_nation) {
-	return ">r >r dup " + value_to_string(uint8_t(economy::province_building_type::railroad)) + " >u8 max_building_level @ >f32 r> swap r> swap >r "
-		"dup " + value_to_string(uint8_t(economy::province_building_type::railroad)) + " >u8 building_level @ >f32 >r "
-		"dup " + value_to_string(sys::provincial_mod_offsets::min_build_railroad.index()) + " >provincial_modifier_value modifier_values @ r> + r> < " + truth_inversion(tval[0]);
+	return ">r >r dup >index r> swap r> swap >r dup >index r> state-ptr @ can-build-railroad? " + truth_inversion(tval[0]);
 }
 TRIGGER_FUNCTION(tf_can_build_in_province_railroad_yes_limit_from_nation) {
-	return ">r >r dup " + value_to_string(uint8_t(economy::province_building_type::railroad)) + " >u8 max_building_level @ >f32 r> swap r> swap >r "
-		"dup " + value_to_string(uint8_t(economy::province_building_type::railroad)) + " >u8 building_level @ >f32 >r "
-		"dup " + value_to_string(sys::provincial_mod_offsets::min_build_railroad.index()) + " >provincial_modifier_value modifier_values @ r> + r> < " + truth_inversion(tval[0]);
+	return ">r >r dup >index r> swap r> swap >r dup >index r> state-ptr @ can-build-railroad? " + truth_inversion(tval[0]);
 }
 TRIGGER_FUNCTION(tf_can_build_in_province_railroad_no_limit_this_nation) {
-	return ">r dup " + value_to_string(uint8_t(economy::province_building_type::railroad)) + " >u8 max_building_level @ >f32 r> swap >r "
-		"dup " + value_to_string(uint8_t(economy::province_building_type::railroad)) + " >u8 building_level @ >f32 >r "
-		"dup " + value_to_string(sys::provincial_mod_offsets::min_build_railroad.index()) + " >provincial_modifier_value modifier_values @ r> + r> < " + truth_inversion(tval[0]);
+	return ">r dup >index r> swap >r dup >index r> state-ptr @ can-build-railroad? " + truth_inversion(tval[0]);
 }
 TRIGGER_FUNCTION(tf_can_build_in_province_railroad_yes_limit_this_nation) {
-	return ">r dup " + value_to_string(uint8_t(economy::province_building_type::railroad)) + " >u8 max_building_level @ >f32 r> swap >r "
-		"dup " + value_to_string(uint8_t(economy::province_building_type::railroad)) + " >u8 building_level @ >f32 >r "
-		"dup " + value_to_string(sys::provincial_mod_offsets::min_build_railroad.index()) + " >provincial_modifier_value modifier_values @ r> + r> < " + truth_inversion(tval[0]);
+	return ">r dup >index r> swap >r dup >index r> state-ptr @ can-build-railroad? " + truth_inversion(tval[0]);
 }
 TRIGGER_FUNCTION(tf_can_build_in_province_fort_no_limit_from_nation) {
-	return ">r >r dup " + value_to_string(uint8_t(economy::province_building_type::fort)) + " >u8 max_building_level @ >f32 r> swap r> swap >r "
-		"dup " + value_to_string(uint8_t(economy::province_building_type::fort)) + " >u8 building_level @ >f32 >r "
-		"dup " + value_to_string(sys::provincial_mod_offsets::min_build_fort.index()) + " >provincial_modifier_value modifier_values @ r> + r> < " + truth_inversion(tval[0]);
+	return ">r >r dup >index r> swap r> swap >r dup >index r> state-ptr @ can-build-fort? " + truth_inversion(tval[0]);
 }
 TRIGGER_FUNCTION(tf_can_build_in_province_fort_yes_limit_from_nation) {
-	return ">r >r dup " + value_to_string(uint8_t(economy::province_building_type::fort)) + " >u8 max_building_level @ >f32 r> swap r> swap >r "
-		"dup " + value_to_string(uint8_t(economy::province_building_type::fort)) + " >u8 building_level @ >f32 >r "
-		"dup " + value_to_string(sys::provincial_mod_offsets::min_build_fort.index()) + " >provincial_modifier_value modifier_values @ r> + r> < " + truth_inversion(tval[0]);
+	return ">r >r dup >index r> swap r> swap >r dup >index r> state-ptr @ can-build-fort? " + truth_inversion(tval[0]);
 }
 TRIGGER_FUNCTION(tf_can_build_in_province_fort_no_limit_this_nation) {
-	return ">r dup " + value_to_string(uint8_t(economy::province_building_type::fort)) + " >u8 max_building_level @ >f32 r> swap >r "
-		"dup " + value_to_string(uint8_t(economy::province_building_type::fort)) + " >u8 building_level @ >f32 >r "
-		"dup " + value_to_string(sys::provincial_mod_offsets::min_build_fort.index()) + " >provincial_modifier_value modifier_values @ r> + r> < " + truth_inversion(tval[0]);
+	return ">r dup >index r> swap >r dup >index r> state-ptr @ can-build-fort? " + truth_inversion(tval[0]);
 }
 TRIGGER_FUNCTION(tf_can_build_in_province_fort_yes_limit_this_nation) {
-	return ">r dup " + value_to_string(uint8_t(economy::province_building_type::fort)) + " >u8 max_building_level @ >f32 r> swap >r "
-		"dup " + value_to_string(uint8_t(economy::province_building_type::fort)) + " >u8 building_level @ >f32 >r "
-		"dup " + value_to_string(sys::provincial_mod_offsets::min_build_fort.index()) + " >provincial_modifier_value modifier_values @ r> + r> < " + truth_inversion(tval[0]);
+	return ">r dup >index r> swap >r dup >index r> state-ptr @ can-build-fort? " + truth_inversion(tval[0]);
 }
 TRIGGER_FUNCTION(tf_can_build_in_province_naval_base_no_limit_from_nation) {
 	return ">r >r dup >index r> swap r> swap >r dup >index r> state-ptr @ can-build-naval-base? " + truth_inversion(tval[0]);

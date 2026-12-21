@@ -190,4 +190,9 @@ TEST_CASE("Building sprites follow their declarations and available frames", "[b
 	}
 	CHECK(level_frame(8, 0) == 0);
 	CHECK(level_frame(9, 9) == 8);
+	for(auto level : std::array<uint8_t, 5>{10, 12, 16, 127, 254}) {
+		CHECK(level_frame(level, 9) == 8);
+		CHECK(level_frame(level, uint8_t(level + 1)) == level);
+	}
+	CHECK(level_frame(255, 255) == 254);
 }

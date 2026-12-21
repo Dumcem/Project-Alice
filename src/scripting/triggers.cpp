@@ -5399,80 +5399,64 @@ TRIGGER_FUNCTION(tf_party_loyalty_from_province_scope_province) {
 			payload(tval[1]).signed_value);
 }
 TRIGGER_FUNCTION(tf_can_build_in_province_railroad_no_limit_from_nation) {
-	return compare_to_true(tval[0],
-			ve::to_float(ws.world.province_get_building_level(to_prov(primary_slot), uint8_t(economy::province_building_type::railroad))) +
-							ws.world.province_get_modifier_values(to_prov(primary_slot), sys::provincial_mod_offsets::min_build_railroad) <
-					ve::to_float(ws.world.nation_get_max_building_level(to_nation(from_slot), uint8_t(economy::province_building_type::railroad))));
+	return compare_to_true(tval[0], ve::apply([&](dcon::province_id p, dcon::nation_id n) {
+		return province::script_can_build(ws, p, n, economy::province_building_type::railroad);
+	}, to_prov(primary_slot), to_nation(from_slot)));
 }
 TRIGGER_FUNCTION(tf_can_build_in_province_railroad_yes_limit_from_nation) {
-	return compare_to_true(tval[0],
-			ve::to_float(ws.world.province_get_building_level(to_prov(primary_slot), uint8_t(economy::province_building_type::railroad))) +
-							ws.world.province_get_modifier_values(to_prov(primary_slot), sys::provincial_mod_offsets::min_build_railroad) <
-					ve::to_float(ws.world.nation_get_max_building_level(to_nation(from_slot), uint8_t(economy::province_building_type::railroad))));
+	return compare_to_true(tval[0], ve::apply([&](dcon::province_id p, dcon::nation_id n) {
+		return province::script_can_build(ws, p, n, economy::province_building_type::railroad);
+	}, to_prov(primary_slot), to_nation(from_slot)));
 }
 TRIGGER_FUNCTION(tf_can_build_in_province_railroad_no_limit_this_nation) {
-	return compare_to_true(tval[0],
-			ve::to_float(ws.world.province_get_building_level(to_prov(primary_slot), uint8_t(economy::province_building_type::railroad))) +
-							ws.world.province_get_modifier_values(to_prov(primary_slot), sys::provincial_mod_offsets::min_build_railroad) <
-					ve::to_float(ws.world.nation_get_max_building_level(to_nation(this_slot), uint8_t(economy::province_building_type::railroad))));
+	return compare_to_true(tval[0], ve::apply([&](dcon::province_id p, dcon::nation_id n) {
+		return province::script_can_build(ws, p, n, economy::province_building_type::railroad);
+	}, to_prov(primary_slot), to_nation(this_slot)));
 }
 TRIGGER_FUNCTION(tf_can_build_in_province_railroad_yes_limit_this_nation) {
-	return compare_to_true(tval[0],
-			ve::to_float(ws.world.province_get_building_level(to_prov(primary_slot), uint8_t(economy::province_building_type::railroad))) +
-							ws.world.province_get_modifier_values(to_prov(primary_slot), sys::provincial_mod_offsets::min_build_railroad) <
-					ve::to_float(ws.world.nation_get_max_building_level(to_nation(this_slot), uint8_t(economy::province_building_type::railroad))));
+	return compare_to_true(tval[0], ve::apply([&](dcon::province_id p, dcon::nation_id n) {
+		return province::script_can_build(ws, p, n, economy::province_building_type::railroad);
+	}, to_prov(primary_slot), to_nation(this_slot)));
 }
 TRIGGER_FUNCTION(tf_can_build_in_province_fort_no_limit_from_nation) {
-	return compare_to_true(tval[0],
-			ws.world.province_get_building_level(to_prov(primary_slot), uint8_t(economy::province_building_type::fort)) < ws.world.nation_get_max_building_level(to_nation(from_slot), uint8_t(economy::province_building_type::fort)));
+	return compare_to_true(tval[0], ve::apply([&](dcon::province_id p, dcon::nation_id n) {
+		return province::script_can_build(ws, p, n, economy::province_building_type::fort);
+	}, to_prov(primary_slot), to_nation(from_slot)));
 }
 TRIGGER_FUNCTION(tf_can_build_in_province_fort_yes_limit_from_nation) {
-	return compare_to_true(tval[0],
-			ws.world.province_get_building_level(to_prov(primary_slot), uint8_t(economy::province_building_type::fort)) < ws.world.nation_get_max_building_level(to_nation(from_slot), uint8_t(economy::province_building_type::fort)));
+	return compare_to_true(tval[0], ve::apply([&](dcon::province_id p, dcon::nation_id n) {
+		return province::script_can_build(ws, p, n, economy::province_building_type::fort);
+	}, to_prov(primary_slot), to_nation(from_slot)));
 }
 TRIGGER_FUNCTION(tf_can_build_in_province_fort_no_limit_this_nation) {
-	return compare_to_true(tval[0],
-			ws.world.province_get_building_level(to_prov(primary_slot), uint8_t(economy::province_building_type::fort)) < ws.world.nation_get_max_building_level(to_nation(this_slot), uint8_t(economy::province_building_type::fort)));
+	return compare_to_true(tval[0], ve::apply([&](dcon::province_id p, dcon::nation_id n) {
+		return province::script_can_build(ws, p, n, economy::province_building_type::fort);
+	}, to_prov(primary_slot), to_nation(this_slot)));
 }
 TRIGGER_FUNCTION(tf_can_build_in_province_fort_yes_limit_this_nation) {
-	return compare_to_true(tval[0],
-			ws.world.province_get_building_level(to_prov(primary_slot), uint8_t(economy::province_building_type::fort)) < ws.world.nation_get_max_building_level(to_nation(this_slot), uint8_t(economy::province_building_type::fort)));
+	return compare_to_true(tval[0], ve::apply([&](dcon::province_id p, dcon::nation_id n) {
+		return province::script_can_build(ws, p, n, economy::province_building_type::fort);
+	}, to_prov(primary_slot), to_nation(this_slot)));
 }
 TRIGGER_FUNCTION(tf_can_build_in_province_naval_base_no_limit_from_nation) {
-	auto result = ws.world.province_get_is_coast(to_prov(primary_slot)) &&
-								(ws.world.province_get_building_level(to_prov(primary_slot), uint8_t(economy::province_building_type::naval_base)) <
-										ws.world.nation_get_max_building_level(to_nation(from_slot), uint8_t(economy::province_building_type::naval_base))) &&
-								(ws.world.province_get_building_level(to_prov(primary_slot), uint8_t(economy::province_building_type::naval_base)) != 0 ||
-										ve::apply([&ws](dcon::state_instance_id i) { return !(military::state_has_naval_base(ws, i)); },
-												ws.world.province_get_state_membership(to_prov(primary_slot))));
-	return compare_to_true(tval[0], result);
+	return compare_to_true(tval[0], ve::apply([&](dcon::province_id p, dcon::nation_id n) {
+		return province::script_can_build(ws, p, n, economy::province_building_type::naval_base);
+	}, to_prov(primary_slot), to_nation(from_slot)));
 }
 TRIGGER_FUNCTION(tf_can_build_in_province_naval_base_yes_limit_from_nation) {
-	auto result = ws.world.province_get_is_coast(to_prov(primary_slot)) &&
-								(ws.world.province_get_building_level(to_prov(primary_slot), uint8_t(economy::province_building_type::naval_base)) <
-										ws.world.nation_get_max_building_level(to_nation(from_slot), uint8_t(economy::province_building_type::naval_base))) &&
-								(ws.world.province_get_building_level(to_prov(primary_slot), uint8_t(economy::province_building_type::naval_base)) != 0 ||
-										ve::apply([&ws](dcon::state_instance_id i) { return !(military::state_has_naval_base(ws, i)); },
-												ws.world.province_get_state_membership(to_prov(primary_slot))));
-	return compare_to_true(tval[0], result);
+	return compare_to_true(tval[0], ve::apply([&](dcon::province_id p, dcon::nation_id n) {
+		return province::script_can_build(ws, p, n, economy::province_building_type::naval_base);
+	}, to_prov(primary_slot), to_nation(from_slot)));
 }
 TRIGGER_FUNCTION(tf_can_build_in_province_naval_base_no_limit_this_nation) {
-	auto result = ws.world.province_get_is_coast(to_prov(primary_slot)) &&
-								(ws.world.province_get_building_level(to_prov(primary_slot), uint8_t(economy::province_building_type::naval_base)) <
-										ws.world.nation_get_max_building_level(to_nation(this_slot), uint8_t(economy::province_building_type::naval_base))) &&
-								(ws.world.province_get_building_level(to_prov(primary_slot), uint8_t(economy::province_building_type::naval_base)) != 0 ||
-										ve::apply([&ws](dcon::state_instance_id i) { return !(military::state_has_naval_base(ws, i)); },
-												ws.world.province_get_state_membership(to_prov(primary_slot))));
-	return compare_to_true(tval[0], result);
+	return compare_to_true(tval[0], ve::apply([&](dcon::province_id p, dcon::nation_id n) {
+		return province::script_can_build(ws, p, n, economy::province_building_type::naval_base);
+	}, to_prov(primary_slot), to_nation(this_slot)));
 }
 TRIGGER_FUNCTION(tf_can_build_in_province_naval_base_yes_limit_this_nation) {
-	auto result = ws.world.province_get_is_coast(to_prov(primary_slot)) &&
-								(ws.world.province_get_building_level(to_prov(primary_slot), uint8_t(economy::province_building_type::naval_base)) <
-										ws.world.nation_get_max_building_level(to_nation(this_slot), uint8_t(economy::province_building_type::naval_base))) &&
-								(ws.world.province_get_building_level(to_prov(primary_slot), uint8_t(economy::province_building_type::naval_base)) != 0 ||
-										ve::apply([&ws](dcon::state_instance_id i) { return !(military::state_has_naval_base(ws, i)); },
-												ws.world.province_get_state_membership(to_prov(primary_slot))));
-	return compare_to_true(tval[0], result);
+	return compare_to_true(tval[0], ve::apply([&](dcon::province_id p, dcon::nation_id n) {
+		return province::script_can_build(ws, p, n, economy::province_building_type::naval_base);
+	}, to_prov(primary_slot), to_nation(this_slot)));
 }
 TRIGGER_FUNCTION(tf_can_build_railway_in_capital_yes_whole_state_yes_limit) {
 	// stub: virtually unused

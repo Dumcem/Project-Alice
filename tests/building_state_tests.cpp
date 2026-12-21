@@ -2,7 +2,12 @@
 #include <cstdio>
 #include <filesystem>
 #include "ai_economy.hpp"
+#include "advanced_province_buildings.hpp"
 #include "commands.hpp"
+#include "culture.hpp"
+#include "fif_common.hpp"
+#include "effect_parsing.hpp"
+#include "trigger_parsing.hpp"
 #include "construction.hpp"
 #include "nations.hpp"
 #include "province.hpp"
@@ -148,7 +153,12 @@ TEST_CASE("Acquisition keeps existing sites and blocks further new construction"
 		f.level(f.land[0], t, 1);
 		f.level(f.land[4], t, 2);
 	}
+	f.parse("rail = { type = infrastructure max_level = 8 }");
+	f.level(f.land[4], type::railroad, 12);
+	w.nation_set_max_building_level(f.owner, uint8_t(type::railroad), 6);
 	province::change_province_owner(*f.state, f.land[4], f.owner);
+	CHECK(w.province_get_building_level(f.land[4], uint8_t(type::railroad)) == 12);
+	CHECK_FALSE(f.can(4, type::railroad));
 	for(auto t : { type::university, type::naval_base }) {
 		CHECK(w.province_get_building_level(f.land[4], uint8_t(t)) == 2);
 		CHECK(f.can(4, t));
@@ -211,6 +221,200 @@ TEST_CASE("Compressed building scenario loads in isolation and hashes the state 
 	f.check(0.015f);
 }
 
+
+TEST_CASE("Active railway sources rebuild above the local cap across reload", "[building_state]") {
+	sites f;
+	f.parse("rail = { type = infrastructure max_level = 8 }");
+	constexpr auto rail = uint8_t(type::railroad);
+	{
+		auto& w = f.state->world;
+		w.technology_resize_increase_building(economy::max_building_types);
+		w.invention_resize_increase_building(economy::max_building_types);
+		w.nation_resize_active_technologies(249);
+		w.nation_resize_active_inventions(6);
+		for(int i = 0; i < 249; ++i) {
+			auto tech = w.create_technology();
+			w.technology_set_increase_building(tech, type::railroad, true);
+			w.nation_set_active_technologies(f.owner, tech, i < 3);
+			w.nation_set_active_technologies(f.other, tech, true);
+		}
+		for(int i = 0; i < 6; ++i) {
+			auto inv = w.create_invention();
+			w.invention_set_increase_building(inv, type::railroad, true);
+			w.nation_set_active_inventions(f.owner, inv, true);
+			w.nation_set_active_inventions(f.other, inv, true);
+		}
+		f.level(f.land[0], type::railroad, 7);
+	}
+	auto check = [&]() {
+		auto& s = *f.state;
+		culture::clear_existing_tech_effects(s);
+		culture::repopulate_technology_effects(s);
+		culture::repopulate_invention_effects(s);
+		CHECK(s.world.nation_get_max_building_level(f.owner, rail) == 9);
+		CHECK(s.world.nation_get_max_building_level(f.other, rail) == 255);
+		s.world.province_set_modifier_values(f.land[0], sys::provincial_mod_offsets::min_build_railroad, 1.f);
+		CHECK(province::generic_can_build_railroads(s, f.land[0], f.owner));
+	};
+	check();
+	f.reload();
+	check();
+}
+
+TEST_CASE("Physical limits preserve technology, local difficulty and inherited levels", "[building_state]") {
+	for(int maximum : {8, 10, 12, 16, 127, 128, 254, 255, 256}) {
+		CAPTURE(maximum);
+		sites f;
+		auto& w = f.state->world;
+		auto p = f.land[0];
+		constexpr auto rail = uint8_t(type::railroad);
+		f.parse("rail = { type = infrastructure max_level = " + std::to_string(maximum) + " }");
+		REQUIRE(f.def(type::railroad).max_level == maximum);
+		w.province_resize_advanced_province_building_max_private_size(advanced_province_buildings::list::total);
+		int cap = std::min(maximum, 255);
+		f.level(p, type::railroad, uint8_t(cap - 1));
+		w.nation_set_max_building_level(f.owner, rail, uint8_t(cap - 1));
+		CHECK_FALSE(f.can(0, type::railroad));
+		w.nation_set_max_building_level(f.owner, rail, uint8_t(cap));
+		CHECK(f.can(0, type::railroad));
+		w.province_set_modifier_values(p, sys::provincial_mod_offsets::min_build_railroad, 1.f);
+		CHECK_FALSE(f.can(0, type::railroad));
+		if(cap < 255) {
+			w.nation_set_max_building_level(f.owner, rail, uint8_t(cap + 1));
+			CHECK(f.can(0, type::railroad));
+		}
+		auto project = w.force_create_province_building_construction(p, f.owner);
+		w.province_building_construction_set_type(project, rail);
+		w.province_building_construction_set_construction_days(project, 10000);
+		w.province_building_construction_get_purchased_goods(project)[0] = 3.f;
+		w.province_set_modifier_values(p, sys::provincial_mod_offsets::min_build_railroad, 4.f);
+		w.nation_set_max_building_level(f.owner, rail, 1);
+		economy::resolve_constructions(*f.state);
+		CHECK(province::has_railroads_being_built(*f.state, p));
+		w.nation_set_max_building_level(f.owner, rail, uint8_t(cap));
+		f.def(type::railroad).max_level = cap - 1;
+		economy::resolve_constructions(*f.state);
+		REQUIRE(province::has_railroads_being_built(*f.state, p));
+		CHECK(w.province_building_construction_get_purchased_goods(project)[0] == 3.f);
+		f.def(type::railroad).max_level = maximum;
+		economy::resolve_constructions(*f.state);
+		CHECK_FALSE(province::has_railroads_being_built(*f.state, p));
+		CHECK(w.province_get_building_level(p, rail) == cap);
+		w.nation_set_max_building_level(f.owner, rail, 255);
+		w.province_set_modifier_values(p, sys::provincial_mod_offsets::min_build_railroad, -1.f);
+		CHECK_FALSE(f.can(0, type::railroad));
+		CHECK_FALSE(province::generic_can_build_railroads(*f.state, p, f.owner));
+		f.reload();
+		CHECK(f.def(type::railroad).max_level == maximum);
+		CHECK(f.state->world.province_get_building_level(p, rail) == cap);
+	}
+}
+
+TEST_CASE("Rail orders recheck the physical cap and the queue at execution", "[building_state]") {
+	sites f;
+	f.parse("rail = { type = infrastructure max_level = 10 }");
+	auto& s = *f.state;
+	auto p = f.land[0];
+	s.local_player_id = s.world.create_mp_player();
+	s.world.force_create_player_nation(f.owner, s.local_player_id);
+	s.world.nation_set_max_building_level(f.owner, uint8_t(type::railroad), 12);
+	f.level(p, type::railroad, 9);
+	for(int i = 0; i < 3; ++i) {
+		REQUIRE(f.can(0, type::railroad));
+		command::begin_province_building_construction(s, f.owner, p, type::railroad);
+	}
+	for(int i = 0; i < 3; ++i) {
+		f.level(p, type::railroad, i == 0 ? 10 : 9);
+		auto* order = s.singleplayer_commands.front();
+		REQUIRE(order);
+		CHECK(command::try_execute_command(s, *order) == (i == 1));
+		s.singleplayer_commands.pop();
+	}
+	CHECK(province::has_railroads_being_built(s, p));
+	CHECK(f.can(1, type::railroad));
+}
+
+TEST_CASE("All construction paths observe positive declared maxima", "[building_state]") {
+	sites f;
+	auto& w = f.state->world;
+	auto p = f.land[0];
+	for(auto t : {type::railroad, type::bank, type::fort, type::naval_base, type::university}) {
+		CAPTURE(int(t));
+		w.nation_set_max_building_level(f.owner, uint8_t(t), 12);
+		f.level(p, t, 9);
+		auto& def = f.def(t);
+		def.defined = false;
+		CHECK(f.can(0, t));
+		def.defined = true;
+		for(int limit : {-1, 0, 8, 9, 10}) {
+			def.max_level = limit;
+			CHECK(f.can(0, t) == (limit <= 0 || limit > 9));
+		}
+		def.max_level = 8;
+		CHECK(w.province_get_building_level(p, uint8_t(t)) == 9);
+	}
+	w.nation_set_combined_issue_rules(f.owner, issue_rule::build_railway | issue_rule::pop_build_factory);
+	w.nation_set_owned_province_count(f.owner, 3);
+	w.nation_set_is_civilized(f.owner, true);
+	w.nation_set_private_investment(f.owner, 10000.f);
+	w.nation_set_treasury(f.owner, 10000.f);
+	w.nation_set_construction_spending(f.owner, 100);
+	w.nation_set_capital(f.owner, p);
+	f.level(f.land[1], type::railroad, 7);
+	f.level(f.land[2], type::railroad, 8);
+	w.province_set_modifier_values(f.land[1], sys::provincial_mod_offsets::min_build_railroad, 4.f);
+	auto plans = economy::estimate_private_investment_province(*f.state, f.owner, 0.f);
+	REQUIRE(plans.size() == size_t(1));
+	CHECK(plans.front().province == f.land[1]);
+	ai::update_ai_econ_construction(*f.state);
+	for(int i = 0; i < 3; ++i)
+		CHECK(province::has_railroads_being_built(*f.state, f.land[i]) == (i == 1));
+	CHECK_FALSE(f.can(1, type::railroad));
+	CHECK(economy::estimate_private_investment_province(*f.state, f.owner, 0.f).empty());
+}
+
+TEST_CASE("Province build predicates use the correct nation in both interpreters", "[building_state]") {
+	sites f;
+	auto& s = *f.state;
+	auto p = f.land[2];
+	using slot = trigger::slot_contents;
+	auto env = std::make_unique<fif::environment>();
+	std::string error;
+	env->report_error = [&](std::string_view e) { error += e; };
+	fif::common_fif_environment(s, *env);
+	parsers::scenario_building_context outer{s};
+	for(bool from : {false, true}) {
+		for(auto t : {type::railroad, type::fort, type::naval_base}) {
+			CAPTURE(from, int(t));
+			std::string script = "can_build_in_province = { building = ";
+			script += t == type::railroad ? "railroad" : t == type::fort ? "fort" : "naval_base";
+			script += " }";
+			parsers::error_handler errors("province build");
+			parsers::token_generator tokens(script.data(), script.data() + script.size());
+			parsers::trigger_building_context tc(outer, slot::province, from ? slot::province : slot::nation, slot::nation);
+			auto key = parsers::make_trigger(tokens, errors, tc);
+			REQUIRE(errors.accumulated_errors.empty());
+			s.world.nation_set_max_building_level(f.owner, uint8_t(t), 12);
+			f.def(t).defined = true;
+			f.def(t).max_level = 8;
+			for(int level : {7, 8}) {
+				f.level(p, t, uint8_t(level));
+				auto nation = trigger::to_generic(f.owner);
+				auto id = trigger::to_generic(p);
+				CHECK(trigger::evaluate(s, key, id, from ? id : nation, nation) == (level == 7));
+				fif::interpreter_stack stack;
+				auto code = std::to_string(f.owner.index()) + " >nation_id " + (from ? "0 >province_id " : "")
+					+ std::to_string(p.index()) + " >province_id " + fif_trigger::evaluate(s, key);
+				fif::run_fif_interpreter(*env, code, stack);
+				INFO(code);
+				INFO(error);
+				REQUIRE(error.empty());
+				REQUIRE(stack.main_size() == size_t(from ? 4 : 3));
+				CHECK(bool(stack.main_data_back(0)) == (level == 7));
+			}
+		}
+	}
+}
 
 TEST_CASE("State eligibility cost for empty regions", "[.building_cost]") {
 	for(size_t count : {3, 34}) {

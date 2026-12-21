@@ -549,6 +549,8 @@ bool can_begin_province_building_construction(sys::state& state, dcon::nation_id
 	}
 }
 void execute_begin_province_building_construction(sys::state& state, dcon::nation_id source, dcon::province_id p, economy::province_building_type type) {
+	if(!can_begin_province_building_construction(state, source, p, type))
+		return;
 	if(type == economy::province_building_type::naval_base) {
 		auto si = state.world.province_get_state_membership(p);
 		if(si)

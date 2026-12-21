@@ -551,11 +551,10 @@ void update_ai_econ_construction(sys::state& state) {
 		const struct {
 			bool buildable;
 			economy::province_building_type type;
-			dcon::provincial_modifier_value mod;
 		} econ_buildable[3] = {
-			{ (rules & issue_rule::build_railway) != 0, economy::province_building_type::railroad, sys::provincial_mod_offsets::min_build_railroad },
-			{ (rules & issue_rule::build_bank) != 0 && state.economy_definitions.building_definitions[uint32_t(economy::province_building_type::bank)].defined, economy::province_building_type::bank, sys::provincial_mod_offsets::min_build_bank },
-			{ (rules & issue_rule::build_university) != 0 && state.economy_definitions.building_definitions[uint32_t(economy::province_building_type::university)].defined, economy::province_building_type::university, sys::provincial_mod_offsets::min_build_university }
+			{ (rules & issue_rule::build_railway) != 0, economy::province_building_type::railroad },
+			{ (rules & issue_rule::build_bank) != 0 && state.economy_definitions.building_definitions[uint32_t(economy::province_building_type::bank)].defined, economy::province_building_type::bank },
+			{ (rules & issue_rule::build_university) != 0 && state.economy_definitions.building_definitions[uint32_t(economy::province_building_type::university)].defined, economy::province_building_type::university }
 		};
 		for(auto i = 0; i < 3; i++) {
 			if(econ_buildable[i].buildable && budget - additional_expenses > 0) {
@@ -565,10 +564,7 @@ void update_ai_econ_construction(sys::state& state) {
 						continue;
 					if(military::province_is_under_siege(state, o.get_province()))
 						continue;
-					int32_t current_lvl = state.world.province_get_building_level(o.get_province(), uint8_t(econ_buildable[i].type));
-					int32_t max_local_lvl = state.world.nation_get_max_building_level(n, uint8_t(econ_buildable[i].type));
-					int32_t min_build = int32_t(state.world.province_get_modifier_values(o.get_province(), econ_buildable[i].mod));
-					if(max_local_lvl - current_lvl - min_build <= 0)
+					if(!province::level_available(state, o.get_province(), n, econ_buildable[i].type))
 						continue;
 					if(!province::has_province_building_being_built(state, o.get_province(), econ_buildable[i].type)) {
 						project_provs.push_back(o.get_province().id);
@@ -633,11 +629,7 @@ void update_ai_econ_construction(sys::state& state) {
 				if(military::province_is_under_siege(state, o.get_province()))
 					continue;
 
-				int32_t current_lvl = state.world.province_get_building_level(o.get_province(), uint8_t(economy::province_building_type::fort));
-				int32_t max_local_lvl = state.world.nation_get_max_building_level(n, uint8_t(economy::province_building_type::fort));
-				int32_t min_build = int32_t(state.world.province_get_modifier_values(o.get_province(), sys::provincial_mod_offsets::min_build_fort));
-
-				if(max_local_lvl - current_lvl - min_build <= 0)
+				if(!province::level_available(state, o.get_province(), n, economy::province_building_type::fort))
 					continue;
 
 				if(!province::has_fort_being_built(state, o.get_province())) {

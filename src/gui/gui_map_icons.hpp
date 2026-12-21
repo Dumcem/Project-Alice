@@ -1,4 +1,5 @@
 #pragma once
+#include "province_building_icons.hpp"
 
 #include "dcon_generated_ids.hpp"
 #include "gui_element_types.hpp"
@@ -1479,18 +1480,27 @@ public:
 	}
 };
 
+inline int32_t dot_count(sys::state& state, element_base* dots, uint8_t level) {
+	auto gfx = dots->base_data.data.image.gfx_object;
+	return gfx ? building_icons::level_frame(level, state.ui_defs.gfx[gfx].number_of_frames) : 0;
+}
+
 class map_pv_rail_dots : public image_element_base {
 public:
 	void on_update(sys::state& state) noexcept override {
 		auto p = retrieve<dcon::province_id>(state, parent);
-		frame = 6 - state.world.province_get_building_level(p, uint8_t(economy::province_building_type::railroad));
+		auto gfx = base_data.data.image.gfx_object;
+		auto frames = gfx ? state.ui_defs.gfx[gfx].number_of_frames : 0;
+		frame = frames ? frames - 1 - dot_count(state, this, state.world.province_get_building_level(p, uint8_t(economy::province_building_type::railroad))) : 0;
 	}
 };
 class map_pv_fort_dots : public image_element_base {
 public:
 	void on_update(sys::state& state) noexcept override {
 		auto p = retrieve<dcon::province_id>(state, parent);
-		frame = 6 - state.world.province_get_building_level(p, uint8_t(economy::province_building_type::fort));
+		auto gfx = base_data.data.image.gfx_object;
+		auto frames = gfx ? state.ui_defs.gfx[gfx].number_of_frames : 0;
+		frame = frames ? frames - 1 - dot_count(state, this, state.world.province_get_building_level(p, uint8_t(economy::province_building_type::fort))) : 0;
 	}
 };
 
@@ -1632,7 +1642,7 @@ public:
 		if(state.world.province_get_building_level(prov, uint8_t(economy::province_building_type::railroad)) != 0) {
 			rails_icon->base_data.position.y = int16_t(top );
 			rails_dots->base_data.position.y = int16_t(top);
-			int32_t total_width = 18 + 2 + 3 + 4 * state.world.province_get_building_level(prov, uint8_t(economy::province_building_type::railroad));
+			int32_t total_width = 18 + 2 + 3 + 4 * dot_count(state, rails_dots, state.world.province_get_building_level(prov, uint8_t(economy::province_building_type::railroad)));
 			rails_icon->base_data.position.x = int16_t(-total_width / 2);
 			rails_dots->base_data.position.x = int16_t(20 -total_width / 2);
 			top += 16;
@@ -1640,7 +1650,7 @@ public:
 		if(state.world.province_get_building_level(prov, uint8_t(economy::province_building_type::fort)) != 0) {
 			fort_icon->base_data.position.y = int16_t(top);
 			fort_dots->base_data.position.y = int16_t(top);
-			int32_t total_width = 18 + 2 + 3 + 4 * state.world.province_get_building_level(prov, uint8_t(economy::province_building_type::fort));
+			int32_t total_width = 18 + 2 + 3 + 4 * dot_count(state, fort_dots, state.world.province_get_building_level(prov, uint8_t(economy::province_building_type::fort)));
 			fort_icon->base_data.position.x = int16_t(-total_width / 2);
 			fort_dots->base_data.position.x = int16_t(20 - total_width / 2);
 			top += 16;

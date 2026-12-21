@@ -1221,15 +1221,14 @@ inline int32_t* f_in_crisis_b(fif::state_stack& s, int32_t* p, fif::environment*
 	s.push_back_main(fif::fif_bool, f_in_crisis(state, nindex), nullptr);
 	return p + 2;
 }
-inline bool f_can_build_naval_base(sys::state* state, int32_t cindex, int32_t sindex) {
-	dcon::province_id p{ dcon::province_id::value_base_t(cindex) };
-	dcon::nation_id n{ dcon::nation_id::value_base_t(sindex) };
-
-	return state->world.province_get_is_coast(p)
-		&& (state->world.province_get_building_level(p, uint8_t(economy::province_building_type::naval_base)) < state->world.nation_get_max_building_level(n, uint8_t(economy::province_building_type::naval_base)))
-		&& (state->world.province_get_building_level(p, uint8_t(economy::province_building_type::naval_base)) != 0 || !military::state_has_naval_base(*state, state->world.province_get_state_membership(p)));
+template<economy::province_building_type Type>
+inline bool f_build_check(sys::state* state, int32_t nation, int32_t province_index) {
+	return province::script_can_build(*state, dcon::province_id{dcon::province_id::value_base_t(province_index)},
+		dcon::nation_id{dcon::nation_id::value_base_t(nation)}, Type);
 }
-inline int32_t* f_can_build_naval_base_b(fif::state_stack& s, int32_t* p, fif::environment* e) {
+
+template<auto Check>
+inline int32_t* f_build_check_b(fif::state_stack& s, int32_t* p, fif::environment* e) {
 	if(fif::typechecking_mode(e->mode)) {
 		if(fif::typechecking_failed(e->mode))
 			return p + 2;
@@ -1242,7 +1241,7 @@ inline int32_t* f_can_build_naval_base_b(fif::state_stack& s, int32_t* p, fif::e
 	int32_t nindex = int32_t(s.main_data_back(0)); s.pop_main();
 	int32_t tindex = int32_t(s.main_data_back(0)); s.pop_main();
 
-	s.push_back_main(fif::fif_bool, f_can_build_naval_base(state, nindex, tindex), nullptr);
+	s.push_back_main(fif::fif_bool, Check(state, nindex, tindex), nullptr);
 	return p + 2;
 }
 inline void* f_ranked_nations(sys::state* state) {
@@ -1465,7 +1464,9 @@ inline void common_fif_environment(sys::state& state, fif::environment& env) {
 	fif::add_import("in-crisis?", (void *) f_in_crisis, f_in_crisis_b, { fif::fif_i32, fif::fif_opaque_ptr }, { fif::fif_bool }, env);
 	fif::add_import("influence-on", (void *) f_influence_on, f_influence_on_b, { fif::fif_i32, fif::fif_i32, fif::fif_opaque_ptr }, { fif::fif_f32 }, env);
 	fif::add_import("relations", (void *) f_relations, f_relations_b, { fif::fif_i32, fif::fif_i32, fif::fif_opaque_ptr }, { fif::fif_f32 }, env);
-	fif::add_import("can-build-naval-base?", (void *) f_can_build_naval_base, f_can_build_naval_base_b, { fif::fif_i32, fif::fif_i32, fif::fif_opaque_ptr }, { fif::fif_bool }, env);
+	fif::add_import("can-build-naval-base?", (void *) f_build_check<economy::province_building_type::naval_base>, f_build_check_b<f_build_check<economy::province_building_type::naval_base>>, { fif::fif_i32, fif::fif_i32, fif::fif_opaque_ptr }, { fif::fif_bool }, env);
+	fif::add_import("can-build-fort?", (void *) f_build_check<economy::province_building_type::fort>, f_build_check_b<f_build_check<economy::province_building_type::fort>>, { fif::fif_i32, fif::fif_i32, fif::fif_opaque_ptr }, { fif::fif_bool }, env);
+	fif::add_import("can-build-railroad?", (void *) f_build_check<economy::province_building_type::railroad>, f_build_check_b<f_build_check<economy::province_building_type::railroad>>, { fif::fif_i32, fif::fif_i32, fif::fif_opaque_ptr }, { fif::fif_bool }, env);
 	fif::add_import("ranked-nation-array", (void *) f_ranked_nations, f_ranked_nations_b, { fif::fif_opaque_ptr }, { fif::fif_opaque_ptr }, env);
 	fif::add_import("has-named-party?", (void*)f_party_name, f_party_name_b, { fif::fif_i32, fif::fif_i32, fif::fif_i32, fif::fif_opaque_ptr }, { fif::fif_bool }, env);
 	fif::add_import("has-positioned-party?", (void*)f_party_pos, f_party_pos_b, { fif::fif_i32, fif::fif_i32, fif::fif_i32, fif::fif_opaque_ptr }, { fif::fif_bool }, env);

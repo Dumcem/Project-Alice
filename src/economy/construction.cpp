@@ -1312,7 +1312,10 @@ void resolve_constructions(sys::state& state) {
 			else if constexpr(std::is_same_v<decltype(con), dcon::province_building_construction_id>) {
 				province_building_type building_type = province_building_type(type);
 				dcon::nation_id location_owner = state.world.province_get_nation_from_province_ownership(location);
-				if(state.world.province_get_building_level(location, type) < state.world.nation_get_max_building_level(location_owner, type)) {
+				// Retain the paid order until the current owner can receive it.
+				if(!province::level_available(state, location, location_owner, building_type, true))
+					return;
+				{
 					state.world.province_set_building_level(location, type, uint8_t(state.world.province_get_building_level(location, type) + 1));
 
 					if(building_type == province_building_type::naval_base) {

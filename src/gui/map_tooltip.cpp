@@ -422,9 +422,12 @@ void infrastructure_map_tt_box(sys::state& state, text::columnar_layout& content
 		auto box = text::open_layout_box(contents);
 		text::add_to_layout_box(state, contents, box, fat.get_rgo().get_name(), text::text_color::yellow);
 		int32_t current_rails_lvl = state.world.province_get_building_level(prov, uint8_t(economy::province_building_type::railroad));
-		int32_t max_local_rails_lvl = state.world.nation_get_max_building_level(fat.get_nation_from_province_ownership().id, uint8_t(economy::province_building_type::railroad));
 		text::add_line_break_to_layout_box(state, contents, box);
-		text::localised_single_sub_box(state, contents, box, std::string_view("infra_level_here"), text::variable_type::val, uint16_t(float(current_rails_lvl) / float(max_local_rails_lvl)));
+		text::localised_single_sub_box(state, contents, box, std::string_view("alice_building_level"), text::variable_type::val, int64_t(current_rails_lvl));
+		auto per_level = state.economy_definitions.building_definitions[uint8_t(economy::province_building_type::railroad)].infrastructure;
+		text::add_line_break_to_layout_box(state, contents, box);
+		text::localised_single_sub_box(state, contents, box, std::string_view("infra_level_here"), text::variable_type::val,
+			text::fp_two_places{ 100.f * current_rails_lvl * per_level });
 		text::close_layout_box(contents, box);
 	}
 }

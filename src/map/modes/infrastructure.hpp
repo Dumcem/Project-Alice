@@ -8,12 +8,11 @@ std::vector<uint32_t> infrastructure_map_from(sys::state& state) {
 
 	std::vector<uint32_t> prov_color(texture_size * 2);
 
-	int32_t max_rails_lvl = state.economy_definitions.building_definitions[int32_t(economy::province_building_type::railroad)].max_level;
+	int32_t max_rails_lvl = province::building_ceiling(state, economy::province_building_type::railroad);
 	state.world.for_each_province([&](dcon::province_id prov_id) {
 		auto nation = state.world.province_get_nation_from_province_ownership(prov_id);
 
 		int32_t current_rails_lvl = state.world.province_get_building_level(prov_id, uint8_t(economy::province_building_type::railroad));
-		int32_t max_local_rails_lvl = state.world.nation_get_max_building_level(state.local_player_nation, uint8_t(economy::province_building_type::railroad));
 		bool party_allows_building_railroads =
 				(nation == state.local_player_nation &&
 						(state.world.nation_get_combined_issue_rules(nation) & issue_rule::build_railway) != 0) ||
@@ -30,7 +29,7 @@ std::vector<uint32_t> infrastructure_map_from(sys::state& state) {
 
 				);
 
-			} else if(current_rails_lvl == max_local_rails_lvl) {
+			} else if(!province::level_available(state, prov_id, state.local_player_nation, economy::province_building_type::railroad)) {
 				color = sys::pack_color(232, 228, 111); // yellow
 			} else {
 				color = sys::pack_color(222, 7, 46); // red
