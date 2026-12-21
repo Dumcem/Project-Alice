@@ -1089,7 +1089,11 @@ For the image lookup at 9f0e14be, inspect both src/parsing/cultures_parsing.cpp 
 
 ### Provincial construction and capital grants (07.03)
 
-Local candidates against ee8d938c. Neither the adopted 2937c716 nor the earlier 2955e596 qualification includes these changes. No scenario or save layout change.
+Local candidates against ee8d938c. A1 is ea71171b and A2 is fe7eba57 on top of A1. The combined tree matches all 19 source, localization and test hashes from 07.03. SSE Debug and Release each passed 20 cases (791 assertions) and the additional 29 cases (686 assertions) on that combined input. A1 alone was not separately built.
+
+TGC 07.04 (0d5aff6d8) moves the railroad unlock to experimental_railroad. In parsers_declarations.cpp both the provincial activation and max_railroad = 1 set increase_building. culture.cpp adds each active source once on rebuild after clearing capacities. The effective inputs now yield 1 + 5 for Core and 1 + 6 + 5 for Timeline. The existing synthetic 3 + 6 and 249 + 6 reload tests exercise that mechanism independently of TGC. Retain the distinct physical limits and qualify construction, display and saved levels before expanding. A technology-only history now unlocks railroads immediately. Review Alaska's invention-only history and the costs of unsuccessful modernization grants in TGC separately.
+
+Neither the adopted 2937c716 nor the earlier 2955e596 qualification includes these changes. No scenario or save layout change.
 
 **A1.** In src/provinces/province.cpp, level_available requires L < M and L + trunc(p) < N. Use a positive max_level from the type's definition. An absent definition has a synthetic six and an omitted maximum parses as zero. Neither previously imposed a construction ceiling. Preserve the existing route-specific gates, including defined checks, with only the byte representation bound in those cases. An absent type gains no capacity from this fallback. Steam and CWE local samples declare positive limits for their three traditional types and omit the extra civilian definitions. A zero-as-disable convention is unproven.
 
