@@ -1287,11 +1287,37 @@ mine_order plan_mine_expansion(float size, float limit, float budget, float wage
 	return { std::min(limit, retained + filled), labor * ordered, cost * filled };
 }
 
+// Effective headroom for one crop if no other crop claims the remaining land.
+struct farm_room {
+	float density;
+	float jobs;
+};
+
+static farm_room farm_headroom(sys::state const& state, dcon::nation_id n, dcon::province_id p, dcon::commodity_id c, float free_land) {
+	auto const& w = state.world;
+	auto density = 1.f + w.nation_get_rgo_size(n, c)
+		+ w.nation_get_modifier_values(n, sys::national_mod_offsets::farm_rgo_size)
+		+ w.province_get_modifier_values(p, sys::provincial_mod_offsets::farm_rgo_size);
+	auto remaining = w.province_get_rgo_potential(p, c) - w.province_get_rgo_land(p, c) * 0.9999f;
+	auto jobs = density * std::min(free_land, remaining);
+	if(!(density > 0.f && remaining > 0.f && jobs > 0.f) || !std::isfinite(jobs)) return {};
+	return { density, jobs };
+}
+
+struct farm_request {
+	dcon::commodity_id good;
+	float jobs;
+	float density;
+	float labor;
+	float cost;
+};
+
 float rgo_investment_tokens(
 	const sys::state& state,
 	dcon::nation_id nation,
 	dcon::province_id province,
-	dcon::commodity_id commodity
+	dcon::commodity_id commodity,
+	float free_land
 ) {
 	auto area = state.world.province_get_state_membership(province);
 	auto market = state.world.state_instance_get_market_from_local_market(area);
@@ -1300,8 +1326,12 @@ float rgo_investment_tokens(
 	if(state.world.commodity_get_is_mine(commodity)) {
 		if(!nation || !mine_investable(state.world.province_get_rgo_size(province, commodity),
 				mine_development_limit(state, nation, province, commodity))) return 0.f;
-	} else if(state.world.province_get_rgo_potential(province, commodity) == 0.f) {
-		return 0.f;
+	} else {
+		auto size = state.world.province_get_rgo_size(province, commodity);
+		if(!(state.world.province_get_rgo_potential(province, commodity) > 0.f) || !std::isfinite(size) || size < 0.f)
+			return 0.f;
+		if(size == 0.f && farm_headroom(state, nation, province, commodity, free_land).jobs < 1.f)
+			return 0.f;
 	}
 	auto priority = state.world.nation_get_production_directive(nation, production_directives::to_key(state, commodity));
 	auto priority_local = state.world.state_instance_get_production_directive(area, production_directives::to_key(state, commodity));
@@ -1334,8 +1364,9 @@ float total_nation_investments_tokens(
 		}
 
 		// RGO
+		auto free_land = available_farm_land(state, province, true);
 		state.world.for_each_commodity([&](auto c){
-			auto to_add = rgo_investment_tokens(state, nation, province, c);
+			auto to_add = rgo_investment_tokens(state, nation, province, c, free_land);
 			total += to_add;
 		});
 	});
@@ -1369,9 +1400,10 @@ void update_production_investement_consumption(
 		}
 
 		// RGO
+		auto free_land = available_farm_land(state, province, true);
 		state.world.for_each_commodity([&](auto c){
 			auto old = investment_tokens.get(nation);
-			auto rgo_tokens = rgo_investment_tokens(state, nation, province, c);
+			auto rgo_tokens = rgo_investment_tokens(state, nation, province, c, free_land);
 			investment_tokens.set(nation, old + rgo_tokens);
 		});
 	});
@@ -1496,7 +1528,9 @@ void update_production_investement_consumption(
 			state.world.factory_set_technology_scale(factory, std::max(0.05f, old + base_growth - 1.f));
 		}
 
-		auto total_agriculture = 0.f;
+		auto free_land = available_farm_land(state, province, true);
+		std::vector<farm_request> requests;
+		double requested_land = 0.0;
 
 		//RGO
 		state.world.for_each_commodity([&](auto c){
@@ -1504,12 +1538,13 @@ void update_production_investement_consumption(
 			auto base_output = state.world.commodity_get_rgo_amount(c);
 			if (base_output == 0.f) return;
 			auto mine = state.world.commodity_get_is_mine(c);
-			auto current_max_size = mine ? mine_development_limit(state, nation, province, c)
-				: state.world.province_get_rgo_potential(province, c);
 			auto current_size = state.world.province_get_rgo_size(province, c);
-			if(mine ? !mine_investable(current_size, current_max_size) : current_max_size == 0.f) return;
-
-			auto local_tokens = rgo_investment_tokens(state, nation, province, c);
+			auto local_tokens = rgo_investment_tokens(state, nation, province, c, free_land);
+			if(!mine && !(local_tokens > 0.f)) return;
+			auto room = mine ? farm_room{} : farm_headroom(state, nation, province, c, free_land);
+			auto current_max_size = mine ? mine_development_limit(state, nation, province, c)
+				: current_size * 0.9999f + room.jobs;
+			if(mine && !mine_investable(current_size, current_max_size)) return;
 			auto local_investment = available_investment * local_tokens / total_tokens;
 
 			auto current_efficiency = state.world.province_get_rgo_efficiency(province, c);
@@ -1520,7 +1555,7 @@ void update_production_investement_consumption(
 				auto priority_from_max_size = current_max_size < 1.f ? 0.f : std::max(0.01f, 1.f - (current_size / current_max_size));
 				auto priority_from_employment = current_size < 1.f ? 1.f : std::max(0.01f, (current_employment / current_size - 0.8f) * 5.f);
 				auto expansion_priority = priority_from_max_size * priority_from_employment;
-				if(mine && (!(current_max_size > current_size * 0.9999f) || !std::isfinite(current_employment)))
+				if(!(current_max_size > current_size * 0.9999f) || !std::isfinite(current_employment))
 					expansion_priority = 0.f;
 				auto total_local_priority = 1.f + expansion_priority;
 
@@ -1584,47 +1619,39 @@ void update_production_investement_consumption(
 					return; // Only farms participate in the shared land pass below.
 				}
 
-				float labor_to_expand_rgo = 20.f * (1.f + size / 100'000.f);
-				auto expansion_cost = labor_to_expand_rgo * wage;
-				auto can_expand = std::max(0.f, std::min(500.f, investment_rgo_expansion / expansion_cost - 1.f));
-				auto new_size = std::min(current_max_size, size * 0.9999f + can_expand * available_labor);
-				state.world.province_set_rgo_size(province, c, new_size);
-
-				auto labor_demand = state.world.province_get_labor_demand(province, economy::labor::basic_education);
-
-#ifndef NDEBUG
-				ve::apply([&](float value) {assert(std::isfinite(value) && value >= 0.f); }, labor_demand + labor_to_expand_rgo * can_expand);
-#endif // !NDEBUG
-
-				state.world.province_set_labor_demand(province, economy::labor::basic_education, labor_demand + labor_to_expand_rgo * can_expand);
-				actually_spent = actually_spent + expansion_cost * can_expand * available_labor;
-			}
-			/*
-			{
-				auto size = state.world.province_get_rgo_size(province, c);
-				auto current_efficiency = state.world.province_get_rgo_efficiency(province, c);
-				auto new_efficiency = current_efficiency * 0.9999f;
-				auto validated_efficiency = ve::select(size == 0.f, 0.f, ve::max(free_efficiency, new_efficiency));
-				state.world.province_set_rgo_efficiency(province, c, validated_efficiency);
-
-				auto new_size = std::min(current_max_size, size * 0.9999f);
-				state.world.province_set_rgo_size(province, c, new_size);
-			}
-			*/
-			if(!state.world.commodity_get_is_mine(c)) {
-				total_agriculture += state.world.province_get_rgo_size(province, c);
+				// Decay the two stocks together. No new land is occupied until all orders are known.
+				state.world.province_set_rgo_size(province, c, size * 0.9999f);
+				state.world.province_set_rgo_land(province, c, state.world.province_get_rgo_land(province, c) * 0.9999f);
+				auto labor = 20.f * (1.f + size / 100'000.f);
+				auto cost = labor * wage;
+				if(!(room.jobs > 0.f && cost > 0.f) || !std::isfinite(cost) || !std::isfinite(investment_rgo_expansion)
+						|| !(available_labor >= 0.f && available_labor <= 1.f)) return;
+				auto jobs = std::min(room.jobs, std::clamp(investment_rgo_expansion / cost - 1.f, 0.f, 500.f));
+				if(jobs > 0.f) {
+					requests.push_back({ c, jobs, room.density, labor, cost });
+					requested_land += double(jobs) / room.density;
+				}
 			}
 		});
 
-		//respect max rgo size
-		auto max_agriculture_size = state.world.province_get_rgo_base_size(province);
-
-		if(total_agriculture > max_agriculture_size) {
-			state.world.for_each_commodity([&](auto c) {
-				if(state.world.commodity_get_is_mine(c)) return; 
+		if(requested_land > 0.0) {
+			auto share = std::min(1.0, free_land / requested_land);
+			auto availability = state.world.province_get_labor_actual_probability_to_buy(province, labor::basic_education);
+			double demand = 0.0, spent = 0.0;
+			for(auto const& request : requests) {
+				auto ordered = share * request.jobs;
+				auto filled = ordered * availability;
+				auto c = request.good;
 				auto size = state.world.province_get_rgo_size(province, c);
-				state.world.province_set_rgo_size(province, c, size * max_agriculture_size / total_agriculture);
-			});
+				auto land = state.world.province_get_rgo_land(province, c);
+				state.world.province_set_rgo_size(province, c, float(size + filled));
+				state.world.province_set_rgo_land(province, c, float(land + filled / request.density));
+				demand += ordered * request.labor;
+				spent += filled * request.cost;
+			}
+			auto previous = state.world.province_get_labor_demand(province, labor::basic_education);
+			state.world.province_set_labor_demand(province, labor::basic_education, previous + float(demand));
+			actually_spent += float(spent);
 		}
 
 		// guard against fp errors

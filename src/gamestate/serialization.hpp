@@ -191,8 +191,8 @@ inline uint8_t const* deserialize(uint8_t const* ptr_in, ankerl::unordered_dense
 }
 
 // Reject standalone saves before decoding the consolidated scenario-dependent state.
-constexpr inline uint32_t save_file_version = 47;
-// Version 196 includes provincial building rules in the checksummed economy definitions.
+constexpr inline uint32_t save_file_version = 48;
+// Scenario 197 embeds save 48 with persistent commercial farmland per commodity.
 constexpr inline uint32_t scenario_file_version = 149 + save_file_version;
 
 struct scenario_header {

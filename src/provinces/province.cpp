@@ -2493,6 +2493,11 @@ void set_rgo(sys::state& state, dcon::province_id prov, dcon::commodity_id c) {
 	if(pop_amount * 5.f < next_size) {
 		next_size = pop_amount * 5.f;
 	}
+	if(!state.world.commodity_get_is_mine(c)) {
+		// Explicit grants use historical density. Changing the good still enables it on a full site.
+		next_size = std::clamp(next_size, 0.f, economy::available_farm_land(state, prov, false));
+		state.world.province_set_rgo_land(prov, c, state.world.province_get_rgo_land(prov, c) + next_size);
+	}
 	state.world.province_set_rgo_size(prov, c, state.world.province_get_rgo_size(prov, c) + next_size);
 	// immediately employ workers
 	state.world.province_set_rgo_target_employment(prov, c, state.world.province_get_rgo_target_employment(prov, c) + next_size);

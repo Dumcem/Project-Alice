@@ -9,6 +9,10 @@
 #include "concept_declarations.hpp"
 
 namespace economy {
+// Commercial land only. Project decay during investment planning, never during an event.
+float available_farm_land(sys::state const& state, dcon::province_id p, bool after_decay);
+void seed_farm_land(sys::state& state, dcon::province_id p);
+
 
 void populate_army_consumption(sys::state& state);
 void populate_navy_consumption(sys::state& state);

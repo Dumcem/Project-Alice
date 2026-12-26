@@ -2646,6 +2646,7 @@ void state::load_scenario_data(parsers::error_handler& err, sys::year_month_day 
 	});
 
 	world.province_resize_rgo_size(world.commodity_size());
+	world.province_resize_rgo_land(world.commodity_size());
 	world.province_resize_rgo_potential(world.commodity_size());
 	world.province_resize_rgo_efficiency(world.commodity_size());
 	world.province_resize_rgo_max_efficiency(world.commodity_size());

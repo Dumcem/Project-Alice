@@ -1045,6 +1045,30 @@ void populate_government_stockpile_demand(sys::state& state) {
 	});
 }
 
+void seed_farm_land(sys::state& state, dcon::province_id p) {
+	state.world.for_each_commodity([&](auto c) {
+		if(!state.world.commodity_get_is_mine(c))
+			state.world.province_set_rgo_land(p, c, state.world.province_get_rgo_size(p, c));
+	});
+}
+
+float available_farm_land(sys::state const& state, dcon::province_id p, bool after_decay) {
+	auto const& w = state.world;
+	double available = w.province_get_rgo_base_size(p);
+	w.for_each_commodity([&](auto c) {
+		if(w.commodity_get_is_mine(c)) return;
+		auto land = w.province_get_rgo_land(p, c);
+		if(!(land >= 0.f)) {
+			available = 0.0;
+			return;
+		}
+		bool active = after_decay && w.commodity_get_rgo_amount(c) > 0.f
+			&& w.province_get_rgo_potential(p, c) > 0.f && std::isfinite(w.province_get_rgo_size(p, c));
+		available -= active ? land * 0.9999f : land;
+	});
+	return std::isfinite(available) && available > 0.0 ? float(available) : 0.f;
+}
+
 void presimulate(sys::state& state) {
 	// set control to something reasonable to kickstart national economy
 	state.world.execute_serial_over_province([&](auto pids){
@@ -1491,6 +1515,9 @@ void initialize(sys::state& state) {
 			state.world.province_set_rgo_max_efficiency(p, economy::money, 1.f);
 		});
 	}
+
+	// Scenario creation only, including explicit history and disabled distribution generation.
+	province::for_each_land_province(state, [&](auto p) { seed_farm_land(state, p); });
 
 	state.world.for_each_nation([&](dcon::nation_id n) {
 		auto fn = fatten(state.world, n);

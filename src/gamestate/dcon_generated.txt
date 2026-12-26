@@ -1684,6 +1684,11 @@ object {
 		tag{ save }
 	}
 	property{
+		name{ rgo_land }
+		type{ array{commodity_id}{float} }
+		tag{ save }
+	}
+	property{
 		name{ rgo_max_size }
 		type{ array{commodity_id}{float} }
 		tag{ save }
