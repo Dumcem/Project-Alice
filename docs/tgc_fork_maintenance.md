@@ -326,7 +326,7 @@ or upstream proposals would require stronger evidence and a separate decision.
 
 ### Technology capacity and provincial building levels
 
-Static review 05.02 uses adopted `2937c716` and TGC `3968c3314d508606c4b21489aad35f59322d247f`.
+Static review 05.02 uses then-adopted `2937c716` and TGC `3968c3314d508606c4b21489aad35f59322d247f`.
 Development at `aabd8a3f0bf08cc59cb198897f0498194f505a98` is a separate
 reference. The schema, province, construction and map files below match
 across those two Alice revisions. No campaign or visual test is implied.
@@ -1112,13 +1112,13 @@ by exit 0 in tgc0410-timeline-limit. This covers the terminal stop only.
 TGC 04.11.2 passed manual recap and continuation on Loader in 1976.
 The Victoria II 3.04 decision and continuation in 1936 remain pending.
 Both deployed Alice profiles retain the qualified recap scripts. At
-adoption, regenerate the scenarios with the corrected localisation CSV
-and verify the package and launcher against the selected revision.
-The adopted checkpoint remains 2937c7168f2fedbd24a434a9dd9f3b8ee0020e49.
+that review the adopted checkpoint was 2937c7168f2fedbd24a434a9dd9f3b8ee0020e49.
+For future deployment regenerate the scenarios with the corrected localisation CSV
+and verify the package and launcher against the [adopted runtime](#adopted-runtime-and-qualified-package).
 
 ## Cultural candidate 06.09
 
-Development base b1273cf5, adopted runtime 2937c716. Candidate 2955e596 uses scenario 196 and save 47. Rebuild scenarios and verify the checksum. Never select a stale AliceSSE or Alice512 beside the Release SSE package.
+Development base b1273cf5, then-adopted runtime 2937c716. Candidate 2955e596 uses scenario 196 and save 47. Rebuild scenarios and verify the checksum. Never select a stale AliceSSE or Alice512 beside the Release SSE package.
 
 55e6b674 preserves national-only and mixed building effects and reserves sites per state and type. Ownership governs national credit. Existing sites remain upgradeable, including inherited naval bases. Review differences with native multisite rules separately. 7d741de5 folds valid masked lanes in order using the latest owner value and the operation metadata. The 34-province reproducer now yields 0.034 instead of 0.009. This synthetic difference does not measure campaign impact. The test seeds cached ownership counts for multiplicative resets. c0c091d7 resolves declared economic sprites in domestic and foreign slots and bounds level frames. Unknown numbered resources have no safe semantic fallback. Do not infer tooltip accuracy from frame tests.
 
@@ -1136,7 +1136,7 @@ Local candidates against ee8d938c. A1 is ea71171b and A2 is fe7eba57 on top of A
 
 TGC 07.04 (0d5aff6d8) moves the railroad unlock to experimental_railroad. In parsers_declarations.cpp both the provincial activation and max_railroad = 1 set increase_building. culture.cpp adds each active source once on rebuild after clearing capacities. The effective inputs now yield 1 + 5 for Core and 1 + 6 + 5 for Timeline. The existing synthetic 3 + 6 and 249 + 6 reload tests exercise that mechanism independently of TGC. Retain the distinct physical limits and qualify construction, display and saved levels before expanding. A technology-only history now unlocks railroads immediately. Review Alaska's invention-only history and the costs of unsuccessful modernization grants in TGC separately.
 
-Neither the adopted 2937c716 nor the earlier 2955e596 qualification includes these changes. No scenario or save layout change.
+Neither the then-adopted 2937c716 nor the earlier 2955e596 qualification includes these changes. No scenario or save layout change.
 
 **A1.** In src/provinces/province.cpp, level_available requires L < M and L + trunc(p) < N. Use a positive max_level from the type's definition. An absent definition has a synthetic six and an omitted maximum parses as zero. Neither previously imposed a construction ceiling. Preserve the existing route-specific gates, including defined checks, with only the byte representation bound in those cases. An absent type gains no capacity from this fallback. Steam and CWE local samples declare positive limits for their three traditional types and omit the extra civilian definitions. A zero-as-disable convention is unproven.
 
@@ -1152,17 +1152,17 @@ Re-run the 06 building filters plus [factory_presence] in SSE Release and Debug,
 
 ### Mine development and investment orders (07.06)
 
-Local candidate on 02c63daf. Adopted 2937c716 and the upstream production blob 0a5a9622 still use raw geography for investment. The [February 2025 change](https://github.com/schombert/Project-Alice/commit/85b5fab0d83aac5300afbc1ba1883d92dc870e72) separated employment from modified capacity. Preserve that distinction.
+Local candidate on 02c63daf. Historical 2937c716 and the upstream production blob 0a5a9622 still use raw geography for investment. The [February 2025 change](https://github.com/schombert/Project-Alice/commit/85b5fab0d83aac5300afbc1ba1883d92dc870e72) separated employment from modified capacity. Preserve that distinction.
 
 * For is_mine, mine_development_limit derives H = G × max(0, 1 + owner commodity size + national mine size + provincial mine size). Read the ownership relation and aggregate modifiers, including overseas once. No land shares. Technology cannot seed geography, raise developed size S, hire workers or increase yield directly. Keep employment and full-utilization estimates on S.
 * rgo_investment_tokens serves both private allocation and the totals used by factory estimates. Existing mines remain eligible for efficiency purchases. Empty sites need H at least one for expansion priority. Use H for expansion priority and zero that priority without room. Leave the employment factor and input purchases separate.
 * plan_mine_expansion takes the ceiling as an argument so order accounting can be tested independently at H = G. Retain R = 0.9999 S per ordinary investment pass. For labor L = 20 (1 + S/100000), unit cost K = L times the basic education wage, budget X and fill probability a, order d = min(max(0,H−R), clamp(X/K−1,0,500)). Demand Ld, spend Kad and add ad to R. Invalid costs or availability suppress orders. Preserve excess capacity through transfers or revocation subject to ordinary decay. Unowned provinces skip investment. Explicit resource changes and history retain their separate grants. Farm allocation, subsistence and serialization are unchanged.
-* MSVC SSE Debug and Release each passed [mine_growth] (5 cases, 80 assertions), plus [building_state], [building_icons], [building_modifiers], [building_cost] and [factory_presence] (20 cases, 791 assertions). The fixture round-trips scenario and save sections, rebuilds technology effects, changes ownership directly and exercises efficiency purchases above the ceiling. No campaign, deployment or new checkpoint. Before adoption regenerate and load both TGC profiles, check presimulation and restart, territorial modifier refresh and the monetary mine seeded in every province. Reassess extreme terrain and event bonuses before calibration.
+* MSVC SSE Debug and Release each passed [mine_growth] (5 cases, 80 assertions), plus [building_state], [building_icons], [building_modifiers], [building_cost] and [factory_presence] (20 cases, 791 assertions). The fixture round-trips scenario and save sections, rebuilds technology effects, changes ownership directly and exercises efficiency purchases above the ceiling. No campaign, deployment or new checkpoint in 07.06. The follow-up plan was to regenerate and load both TGC profiles, check presimulation and restart, territorial modifier refresh and the monetary mine seeded in every province. Reassess extreme terrain and event bonuses before calibration.
 * Propose order accounting separately upstream after agreeing on limiting orders before labor rationing. Discuss the development ceiling independently with upstream maintainers before a PR, especially monetary mines and mods with extreme modifiers. Retire each change only on equivalent tested behavior. No farm contract or land reform is implied.
 
 ### Economic roles and agricultural development (07.07)
 
-Local changes against bd82a0a5 (mining code 7a82773a, tests 1278d580). Adopted 2937c716 remains unchanged.
+Local changes against bd82a0a5 (mining code 7a82773a, tests 1278d580). The checkpoint at the time was 2937c716.
 
 **B / 07-D03.** poptype_file::can_build used to overwrite a single ID during unordered map traversal. Collect enabled builders during parsing and resolve after production templates. Accept a lone custom type. Among several, prefer factory template owners, then the conventional capitalists name within the best group, then lexical order with a warning. No candidates leaves the role unset with a warning. Persist the resolved ID in the existing scenario definitions. Do not infer additional investment rights from the candidate list.
 
@@ -1172,13 +1172,13 @@ TGC has both capitalists and post_revolt_bureau enabled. Four factory templates 
 
 Use the 07.06 order cost and budget rule. Scale feasible orders by min(1, F / total requested area) before labor demand. Charge only filled jobs, add their area at current density and leave unused money available. No final stock rescaling. set_rgo retains explicit geography and grants historical density up to actual free area. A full site can unlock a good without jobs. Falling limits block incompatible expansion. Subsistence still uses its own land share and can overlap commercial land. Revisit that overlap during economic review. This density contract is fork design. Defer upstream submission pending economic evidence and agreement on persistence.
 
-**Data and verification.** Regenerate dcon bindings from dcon_generated.txt. Save 48 replaces 47. Scenario 197 embeds that save (196 at bd82a0a5, 195 adopted). Regenerate scenarios and start new saves. No inferred historical density. Scenario checksum coverage alone cannot validate role and saved land. Storage adds four bytes per province and good before padding. Linear scans plus transient orders per province, no performance benchmark.
+**Data and verification.** Regenerate dcon bindings from dcon_generated.txt. Save 48 replaces 47. Scenario 197 embeds that save (196 at bd82a0a5, 195 at the previous checkpoint). Regenerate scenarios and start new saves. No inferred historical density. Scenario checksum coverage alone cannot validate role and saved land. Storage adds four bytes per province and good before padding. Linear scans plus transient orders per province, no performance benchmark.
 
 MSVC SSE Debug and Release each passed [economic_roles], [farm_growth], [mine_growth] (10 cases, 354 assertions) and the five 07.06 building filters (20 cases, 791 assertions). These include section reloads and synthetic changes of owner. See the 07.08 qualification below for the consolidated build. Track roles, land and jobs through modifier refresh and territorial changes. Separate income, input and investment effects from density and order accounting. Reassess after upstream changes to parsing, investment or serialization.
 
 ### Economic and infrastructure qualification (07.08)
 
-Local candidate 7a0d90237f50364a20c6f80ee5c1b37693e16614 includes 14dec63c for role selection and e6ebc3fa for farm development. Adopted after qualification on 26 December 2026. Windows x64 SSE Release, MSVC 19.44.35228, 713 packaged files including 141 matching Lua modules. SHA-256 of SHA256SUMS.txt is 7ffada826ac7e5952997c033088c5599bba5ef8e41d0f65c789943d2252e90ba. Preserve generated province land accessors. Use new scenarios and saves.
+Qualified build 7a0d90237f50364a20c6f80ee5c1b37693e16614 includes 14dec63c for role selection and e6ebc3fa for farm development. Adopted after qualification on 26 December 2026. Windows x64 SSE Release, MSVC 19.44.35228, 713 packaged files including 141 matching Lua modules. SHA-256 of SHA256SUMS.txt is 7ffada826ac7e5952997c033088c5599bba5ef8e41d0f65c789943d2252e90ba. Preserve generated province land accessors. Use new scenarios and saves.
 
 Debug and Release each passed 116 Catch cases with 10,399 assertions and 115 CTest cases. The hidden building benchmark ran in Catch. Fresh TGC 0eb72d5e2 Core and Timeline 197 loads passed. Separate Release probes verified university orders and two compressed save 48 cycles per profile without advancing time. Capitalists, developed jobs, occupied land, reconstructed bonuses and building limits stayed stable. The probe calls file APIs and fill_unsaved_data, without exercising the UI command or player switching. No migration or multiplayer claim. See the [runtime matrix](https://github.com/Dumcem/The-Grand-Combo/blob/master/docs/deployment/runtime_lab_matrix.md#0708) for receipts.
 
