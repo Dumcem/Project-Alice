@@ -68,6 +68,22 @@ runtime package or scenario qualification.
 
 ## Adopted runtime and qualified package
 
+The checkpoint adopted on 26 December 2026 is
+`7a0d90237f50364a20c6f80ee5c1b37693e16614`, tagged `tgc-checkpoint-2026-12-26`.
+The tag targets the compiled commit, including the 07.07 tests. Later
+documentation commits on tgc do not identify the binary. The local
+Alice-TGC-releases archive holds the unchanged
+`2026-12-26-7a0d9023-win64-sse-runtime` package. See [07.08](#economic-and-infrastructure-qualification-0708)
+for the manifest and coverage. BUILD.json records the checkpoint in use
+at build time in its adopted field. Its commit and tree identify this build.
+
+Generate scenario 197 from a verified deployment and start new campaigns
+with save 48. Earlier saves lack land history. Never infer it from current
+density. Keep the matching engine, mod, scenario and saves together for
+rollback. Adoption does not change the operational f126b642 installation.
+
+### Historical 02.12 checkpoint
+
 The checkpoint adopted on 10 December 2026 is
 `2937c7168f2fedbd24a434a9dd9f3b8ee0020e49`, tagged `tgc-checkpoint-2026-12-10`.
 Its official base is `a3006d9e8d229dc52877a5dd76a6cfab230a745d`.
@@ -115,10 +131,10 @@ records the versions deployed in the separate operational root, their receipts
 and rollback. This qualification covers local startup and scenario loading.
 
 The operational package at `f126b642` uses the earlier #2367 selector
-`4e58db27`. The adopted checkpoint `2937c716` includes `c8e7acdb` through
+`4e58db27`. The December 10 checkpoint `2937c716` includes `c8e7acdb` through
 [`0deda14d`](https://github.com/Dumcem/Project-Alice/commit/0deda14dfe3a87d0ea725d5d86e756c87c3d61c1).
 The consolidated branch adds the [national preference cache](#naval-ai-selection)
-after both checkpoints.
+after both historical checkpoints. It is included in 7a0d9023.
 
 ## Verified historical OOB candidate
 
@@ -177,6 +193,33 @@ The multiplayer launch path requests `AliceSSE.exe`. Verify its executable
 identity before using that path.
 [Executable selection](https://github.com/Dumcem/Project-Alice/blob/f126b642cff401e229765c1f29486eaa3ba0e616/src/launcher/launcher_main_win.cpp#L244-L333)
 
+### Reproducing the Windows qualification build
+
+Use a clean checkout pinned to the target tree and separate build directories.
+For 07.08 use the archived Q0708/build.cmd, dependencies.txt, CMake caches,
+package.py and package-provenance.json as a versioned recipe. Adapt paths
+and expected hashes for a new build. Never overwrite an archived package.
+Use the host VS 2022 x64 Build Tools prompt (vcvars64.bat), MSVC 19.44.35228,
+CMake, Ninja, Python and the eight pinned offline FetchContent trees.
+Verify tool paths, writable build and temporary directories and dependency
+revisions before configuration. Use SSE, Release, FETCHCONTENT_FULLY_DISCONNECTED
+and explicit FETCHCONTENT_SOURCE_DIR paths. Build Alice, AliceIncremental,
+launch_alice and tests_project. Run the tests in Debug and Release before
+the runtime lab takes its host snapshot. The strength floor test can append
+to the Alice console log. Keep that log protected.
+
+If compiler ABI detection stalls in AppContainer, check the CMake configure
+log and child processes before retrying. Identify the exact build tree,
+stop only its stalled processes and use an authorized normal host shell.
+Keep the failed log. The host retry worked in 07.08. The underlying OS
+cause was not isolated. Do not disable sandbox protection globally.
+
+For deployed probes keep Q0708/full.cpp and full.ps1 with the matching
+test objects or rebuild from the pinned source. Reconstruct derived data
+before checking university orders. Archive the probe separately and
+include it in the guest baseline before inventory. See the [TGC lab guide](https://github.com/Dumcem/The-Grand-Combo/blob/master/docs/deployment/runtime_lab_operations.md)
+for execution and reuse.
+
 ## Upstream contributions and follow-up
 
 For every local fix or improvement, assess whether it benefits Project Alice
@@ -215,7 +258,7 @@ contributions are tracked in the
 
 ### Technology research and AI selection
 
-**Development cost and forecast contract (04.06).** The adopted checkpoint
+**Development cost and forecast contract (04.06).** The earlier checkpoint 2937c716
 and [upstream](https://github.com/schombert/Project-Alice/blob/b12907f5635d4a386bd70678c6eef7a8f39b4383/src/culture/culture.cpp#L1058)
 can reduce a paid technology to zero and then credit points at completion.
 For an 1836 technology with a span of 150 this starts in 1986 and 1987
@@ -873,7 +916,7 @@ byte in the 104-byte building record carries one_per_state. Economy definitions
 now end the handwritten section and start the checksum input, including in
 the reduced scenario layout. Regenerate caches and match peer builds. Expect
 older saves to fail normal scenario checksum validation despite the unchanged
-save layout. The committed base b1273cf5 and adopted checkpoint use 195/47.
+save layout. The committed base b1273cf5 and the then-adopted checkpoint use 195/47.
 The installed checkpoint uses 193/47. The intermediate research upkeep
 build used 194/47. Scenario 194 extends
 the binary unit modifier records and places source commodity amounts at
@@ -1014,13 +1057,13 @@ The [native fixture](../tests/campaign_end_tests.cpp) exercises the parser,
 event scan, save section, prompt and scene transition in process.
 Rendering, physical input and network transport require separate checks.
 The in-process TGC fixture separately exercised both profiles with 38
-assertions. The adopted checkpoint predates these development changes.
+assertions. The then-adopted checkpoint predates these development changes.
 
 ### Integrated candidate 04.10
 
 The isolated candidate commit `3c0f90c2d1594ef60454863f76219aba7cc5c5df`
 has tree `c23d68d9c2dab84e5f9d23018aa84a4ebb7f1af3` on `8058dc80`.
-The adopted checkpoint remains `2937c7168f2fedbd24a434a9dd9f3b8ee0020e49`.
+The checkpoint at that qualification was `2937c7168f2fedbd24a434a9dd9f3b8ee0020e49`.
 The local project archive `Q0410` contains the incremental bundle, raw
 source hashes, build log, test selectors, case lists and results. Debug
 and Windows x64 Release SSE each passed the same 87 Catch2 cases with
@@ -1135,8 +1178,8 @@ MSVC SSE Debug and Release each passed [economic_roles], [farm_growth], [mine_gr
 
 ### Economic and infrastructure qualification (07.08)
 
-Local candidate 7a0d90237f50364a20c6f80ee5c1b37693e16614 includes 14dec63c for role selection and e6ebc3fa for farm development. Adopted 2937c716 stays unchanged. Windows x64 SSE Release, MSVC 19.44.35228, 713 packaged files including 141 matching Lua modules. SHA-256 of SHA256SUMS.txt is 7ffada826ac7e5952997c033088c5599bba5ef8e41d0f65c789943d2252e90ba. Preserve generated province land accessors. Use new scenarios and saves.
+Local candidate 7a0d90237f50364a20c6f80ee5c1b37693e16614 includes 14dec63c for role selection and e6ebc3fa for farm development. Adopted after qualification on 26 December 2026. Windows x64 SSE Release, MSVC 19.44.35228, 713 packaged files including 141 matching Lua modules. SHA-256 of SHA256SUMS.txt is 7ffada826ac7e5952997c033088c5599bba5ef8e41d0f65c789943d2252e90ba. Preserve generated province land accessors. Use new scenarios and saves.
 
 Debug and Release each passed 116 Catch cases with 10,399 assertions and 115 CTest cases. The hidden building benchmark ran in Catch. Fresh TGC 0eb72d5e2 Core and Timeline 197 loads passed. Separate Release probes verified university orders and two compressed save 48 cycles per profile without advancing time. Capitalists, developed jobs, occupied land, reconstructed bonuses and building limits stayed stable. The probe calls file APIs and fill_unsaved_data, without exercising the UI command or player switching. No migration or multiplayer claim. See the [runtime matrix](https://github.com/Dumcem/The-Grand-Combo/blob/master/docs/deployment/runtime_lab_matrix.md#0708) for receipts.
 
-The initial commercial land excess predates presimulation. Do not normalize it on load. The two late precious_metal grants are TGC setup decisions. Reassess monetary output and extreme modifiers before balancing. A small end-of-step employment excess also exists in the earlier candidate. Recheck if it grows beyond a decay step. Technical qualification does not adopt the build.
+The initial commercial land excess predates presimulation. Do not normalize it on load. The two late precious_metal grants are TGC setup decisions. Reassess monetary output and extreme modifiers before balancing. A small end-of-step employment excess also exists in the earlier candidate. Recheck if it grows beyond a decay step. The subsequent adoption leaves economic calibration open.
