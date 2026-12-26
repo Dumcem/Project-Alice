@@ -175,6 +175,47 @@ dcon::trigger_key make_production_bonus_trigger(token_generator& gen, error_hand
 	return make_trigger(gen, err, t_context);
 }
 
+// can_build marks candidates. Factory ownership disambiguates mods with several builders.
+void resolve_capitalist_role(production_context const& context, error_handler& err) {
+	auto& outer = context.outer_context;
+	auto& role = outer.state.culture_definitions.capitalists;
+	role = {};
+	auto const& candidates = outer.builder_candidates;
+	if(candidates.empty()) {
+		err.accumulated_warnings += "No can_build POP type. Capitalist role is unset.\n";
+		return;
+	}
+	if(candidates.size() == 1) {
+		role = candidates.front();
+		return;
+	}
+
+	std::string chosen;
+	int best = -1;
+	int ties = 0;
+	for(auto const& [name, id] : outer.map_of_poptypes) {
+		if(std::find(candidates.begin(), candidates.end(), id) == candidates.end()) continue;
+		bool owner = false;
+		for(auto const& entry : context.templates) {
+			auto const& recipe = entry.second;
+			if(recipe.type_ == production_type_enum::factory && recipe.owner.type == id) {
+				owner = true;
+				break;
+			}
+		}
+		int rank = (owner ? 2 : 0) + (name == "capitalists" ? 1 : 0);
+		if(rank > best) ties = 0;
+		if(rank >= best) ++ties;
+		if(rank > best || (rank == best && name < chosen)) {
+			role = id;
+			chosen = name;
+			best = rank;
+		}
+	}
+	if(ties > 1)
+		err.accumulated_warnings += "Ambiguous can_build POP types. Selected " + chosen + " by name order.\n";
+}
+
 void make_production_type(std::string_view name, token_generator& gen, error_handler& err, production_context& context) {
 	auto pt = parse_production_type(gen, err, context);
 

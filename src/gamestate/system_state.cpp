@@ -2963,6 +2963,7 @@ void state::load_scenario_data(parsers::error_handler& err, sys::year_month_day 
 
 			parsers::production_context new_context{ context };
 			parsers::parse_production_types_file(gen, err, new_context);
+			parsers::resolve_capitalist_role(new_context, err);
 
 			for(const auto ft : world.in_factory_type) {
 				if(!bool(world.factory_type_get_output(ft))) {

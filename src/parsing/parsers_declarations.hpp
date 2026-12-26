@@ -440,6 +440,7 @@ struct scenario_building_context {
 	std::vector<pending_triggered_modifier_content> set_of_triggered_modifiers;
 	ankerl::unordered_dense::map<std::string, dcon::modifier_id> map_of_modifiers;
 	ankerl::unordered_dense::map<std::string, dcon::pop_type_id> map_of_poptypes;
+	std::vector<dcon::pop_type_id> builder_candidates;
 	ankerl::unordered_dense::map<std::string, pending_rebel_type_content> map_of_rebeltypes;
 	ankerl::unordered_dense::map<std::string, terrain_type> map_of_terrain_types;
 	ankerl::unordered_dense::map<std::string, int32_t> map_of_tech_folders;
@@ -2782,6 +2783,8 @@ struct production_context {
 
 	production_context(scenario_building_context& outer_context) : outer_context(outer_context) { }
 };
+
+void resolve_capitalist_role(production_context const& context, error_handler& err);
 
 struct production_types_file {
 	void finish(production_context&) { }

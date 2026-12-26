@@ -814,8 +814,12 @@ void poptype_file::tax_eff(association_type, float value, error_handler& err, in
 }
 
 void poptype_file::can_build(association_type, bool value, error_handler& err, int32_t line, poptype_context& context) {
-	if(value)
-		context.outer_context.state.culture_definitions.capitalists = context.id;
+	auto& candidates = context.outer_context.builder_candidates;
+	auto it = std::find(candidates.begin(), candidates.end(), context.id);
+	if(value && it == candidates.end())
+		candidates.push_back(context.id);
+	else if(!value && it != candidates.end())
+		candidates.erase(it);
 }
 
 void poptype_file::research_points(association_type, float value, error_handler& err, int32_t line, poptype_context& context) {
