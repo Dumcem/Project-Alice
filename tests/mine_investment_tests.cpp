@@ -15,6 +15,7 @@ struct site : building_tests::sites {
 		w.commodity_set_rgo_amount(c, 1.f);
 		w.province_resize_rgo_potential(1);
 		w.province_resize_rgo_size(1);
+		w.province_resize_rgo_land(1);
 		w.province_resize_rgo_target_employment(1);
 		w.province_resize_rgo_efficiency(1);
 		w.province_resize_rgo_base_efficiency(1);
@@ -130,7 +131,9 @@ TEST_CASE("Private investment distinguishes extraction from farms", "[mine_growt
 		w.nation_set_rgo_size(f.owner, f.c, 1.75f);
 		expected = 100315.87f;
 	}
-	SECTION("farm ignores mining and specific bonuses") {
+	SECTION("farm uses the agricultural floor despite the specific bonus") {
+		expected = 99990.f;
+		w.province_set_rgo_land(f.p, f.c, 100000.f);
 		w.commodity_set_is_mine(f.c, false);
 		w.nation_set_rgo_size(f.owner, f.c, 1.75f);
 		w.province_set_modifier_values(f.p, sys::provincial_mod_offsets::farm_rgo_size, -10.f);
