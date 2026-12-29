@@ -1176,6 +1176,27 @@ Use the 07.06 order cost and budget rule. Scale feasible orders by min(1, F / to
 
 MSVC SSE Debug and Release each passed [economic_roles], [farm_growth], [mine_growth] (10 cases, 354 assertions) and the five 07.06 building filters (20 cases, 791 assertions). These include section reloads and synthetic changes of owner. See the 07.08 qualification below for the consolidated build. Track roles, land and jobs through modifier refresh and territorial changes. Separate income, input and investment effects from density and order accounting. Reassess after upstream changes to parsing, investment or serialization.
 
+### Factory throughput explanation (A7, local candidate only)
+
+The adopted 7a0d9023 and tgc at b886c31f use /1000 for the scale in
+factory_operation::explain_throughput_multiplier but /100 in production.
+The local candidate shares a constexpr divisor of 100.f, preserving the
+production expression and order. Ten levels now display 1.10 instead of
+1.01. The corrected explanation also feeds derived input and output
+estimates and provincial GDP breakdowns in the UI cache, map and trade
+dashboard. No simulation or AI consumer of this breakdown was found.
+This does not address the separate output approximation or imitate_consume.
+
+MSVC x64 SSE Debug and Release, tests_project, [factory_throughput]:
+one case, 13 assertions per build. Compare zero, one and ten levels with
+non-neutral modifiers against the production multiplier and an independent
+product. Together with [factory_presence], [mine_growth], [farm_growth]
+and [economic_roles], 14 cases and 530 assertions per build. No visual,
+scenario or campaign qualification. Upstream cd99f65a still shows the
+discrepancy. A standalone upstream correction is worthwhile after rechecking
+callers and test dependencies. Reconcile on equivalent upstream coverage or
+changes to throughput, GDP consumers or the scale formula. No adoption.
+
 ### Economic and infrastructure qualification (07.08)
 
 Qualified build 7a0d90237f50364a20c6f80ee5c1b37693e16614 includes 14dec63c for role selection and e6ebc3fa for farm development. Adopted after qualification on 26 December 2026. Windows x64 SSE Release, MSVC 19.44.35228, 713 packaged files including 141 matching Lua modules. SHA-256 of SHA256SUMS.txt is 7ffada826ac7e5952997c033088c5599bba5ef8e41d0f65c789943d2252e90ba. Preserve generated province land accessors. Use new scenarios and saves.
