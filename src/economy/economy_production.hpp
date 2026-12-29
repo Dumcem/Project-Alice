@@ -224,6 +224,8 @@ struct throughput_multipliers_explanation {
 };
 
 
+throughput_multipliers_explanation explain_throughput_multiplier(sys::state const& state, dcon::factory_id f);
+
 struct detailed_explanation {
 	dcon::factory_type_id base_type = dcon::factory_type_id{ };
 
