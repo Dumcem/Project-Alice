@@ -933,6 +933,8 @@ float factory_input_multiplier(sys::state const& state, dcon::factory_id fac, dc
 }
 
 
+static constexpr float factory_levels_per_throughput_unit = 100.f;
+
 namespace factory_operation {
 throughput_multipliers_explanation explain_throughput_multiplier(sys::state const& state, dcon::factory_id f) {
 	throughput_multipliers_explanation result{ };
@@ -945,7 +947,7 @@ throughput_multipliers_explanation explain_throughput_multiplier(sys::state cons
 	auto n = p.get_nation_from_province_ownership();
 
 	{
-		result.from_scale = (1.f + fac.get_size() / factory_type.get_base_workforce() / 1000.f);
+		result.from_scale = (1.f + fac.get_size() / factory_type.get_base_workforce() / factory_levels_per_throughput_unit);
 	}
 
 	{
@@ -996,7 +998,7 @@ float factory_throughput_multiplier(sys::state const& state, dcon::factory_id fa
 	auto result = 1.f
 		* state.world.factory_get_technology_scale(fac)
 		* std::max(0.f, 1.f + provincial_fac_t)
-		* (1.f + size / state.world.factory_type_get_base_workforce(fac_type) / 100.f)
+		* (1.f + size / state.world.factory_type_get_base_workforce(fac_type) / factory_levels_per_throughput_unit)
 		* std::max(0.f, 1.f + triggered)
 		* forced_subsistence;
 
