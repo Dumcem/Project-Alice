@@ -1384,6 +1384,15 @@ inline float investment_expand_factory_priority(
 	return std::clamp((factory_total_desired_employment(state, factory) - 0.8f * size) * 5.f / (size + 1.f), 0.f, 1.f);
 }
 
+float factory_investment_efficiency(sys::state& state, dcon::nation_id nation,
+		dcon::commodity_id output_type, float old) {
+	auto national_t = state.world.nation_get_factory_goods_throughput(nation, output_type);
+	auto national_factory = state.world.nation_get_modifier_values(nation, sys::national_mod_offsets::factory_throughput);
+	return std::min(1.f, 1.f / (1.f + old))
+		* std::max(0.f, 1.f + national_t)
+		* std::max(0.f, 1.f + national_factory);
+}
+
 void update_production_investement_consumption(
 	sys::state& state
 ) {
@@ -1480,11 +1489,7 @@ void update_production_investement_consumption(
 			auto decay_mult = 0.0001f;
 			auto old = state.world.factory_get_technology_scale(factory);
 
-			auto national_t = state.world.nation_get_factory_goods_throughput(nation, output_type);
-			auto nationnal_fac_t = state.world.nation_get_modifier_values(nation, sys::national_mod_offsets::factory_throughput);
-			auto investment_efficiency = std::min(1.f, 1.f / (1.f + old))
-				* std::max(0.f, 1.f + national_t)
-				* std::max(0.f, 1.f + nationnal_fac_t);
+			auto investment_efficiency = factory_investment_efficiency(state, nation, output_type, old);
 
 			if (expand_priority < 1.f) {
 				auto investment = available_investment * factory_tokens / total_tokens * (1.f - expand_priority);

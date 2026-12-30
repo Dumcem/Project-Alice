@@ -170,6 +170,24 @@ void clear_existing_tech_effects(sys::state& state) {
 	military::reset_unit_stats(state);
 }
 
+template<class Research, class Active>
+static void restore_factory_throughput(sys::state& state, Research source, Active active) {
+	for(auto cmod : source.get_factory_goods_throughput()) {
+		state.world.execute_serial_over_nation([&](auto nations) {
+			auto old = state.world.nation_get_factory_goods_throughput(nations, cmod.type);
+			state.world.nation_set_factory_goods_throughput(nations, cmod.type,
+					ve::select(active(nations), old + cmod.amount, old));
+		});
+	}
+}
+
+template<class Research>
+static void adjust_factory_throughput(sys::state& state, dcon::nation_id nation, Research source, float sign) {
+	for(auto cmod : source.get_factory_goods_throughput()) {
+		state.world.nation_get_factory_goods_throughput(nation, cmod.type) += sign * cmod.amount;
+	}
+}
+
 void repopulate_technology_effects(sys::state& state) {
 	state.world.for_each_technology([&](dcon::technology_id t_id) {
 		auto tech_id = fatten(state.world, t_id);
@@ -243,6 +261,9 @@ void repopulate_technology_effects(sys::state& state) {
 						ve::select(has_tech_mask, old_value + cmod.amount, old_value));
 			});
 		}
+		restore_factory_throughput(state, tech_id, [&](auto nations) {
+			return state.world.nation_get_active_technologies(nations, t_id);
+		});
 		for(auto cmod : tech_id.get_factory_goods_output()) {
 			state.world.execute_serial_over_nation([&](auto nation_indices) {
 				auto has_tech_mask = state.world.nation_get_active_technologies(nation_indices, t_id);
@@ -385,14 +406,9 @@ void repopulate_invention_effects(sys::state& state) {
 						ve::select(has_inv_mask, old_value + cmod.amount, old_value));
 			});
 		}
-		for(auto cmod : inv_id.get_factory_goods_throughput()) {
-			state.world.execute_serial_over_nation([&](auto nation_indices) {
-				auto has_inv_mask = state.world.nation_get_active_inventions(nation_indices, i_id);
-				auto old_value = state.world.nation_get_factory_goods_throughput(nation_indices, cmod.type);
-				state.world.nation_set_factory_goods_throughput(nation_indices, cmod.type,
-						ve::select(has_inv_mask, old_value + cmod.amount, old_value));
-			});
-		}
+		restore_factory_throughput(state, inv_id, [&](auto nations) {
+			return state.world.nation_get_active_inventions(nations, i_id);
+		});
 		for(auto cmod : inv_id.get_rebel_org()) {
 			state.world.execute_serial_over_nation([&](auto nation_indices) {
 				auto has_inv_mask = state.world.nation_get_active_inventions(nation_indices, i_id);
@@ -496,6 +512,7 @@ void apply_technology(sys::state& state, dcon::nation_id target_nation, dcon::te
 		auto& cur_output = state.world.nation_get_rgo_goods_output(target_nation, cmod.type);
 		state.world.nation_set_rgo_goods_output(target_nation, cmod.type, cur_output + cmod.amount);
 	}
+	adjust_factory_throughput(state, target_nation, tech_id, 1.f);
 	for(auto cmod : tech_id.get_factory_goods_output()) {
 		auto& cur_output = state.world.nation_get_factory_goods_output(target_nation, cmod.type);
 		state.world.nation_set_factory_goods_output(target_nation, cmod.type, cur_output + cmod.amount);
@@ -578,6 +595,7 @@ void remove_technology(sys::state& state, dcon::nation_id target_nation, dcon::t
 		auto& cur_output = state.world.nation_get_rgo_goods_output(target_nation, cmod.type);
 		state.world.nation_set_rgo_goods_output(target_nation, cmod.type, cur_output - cmod.amount);
 	}
+	adjust_factory_throughput(state, target_nation, tech_id, -1.f);
 	for(auto cmod : tech_id.get_factory_goods_output()) {
 		auto& cur_output = state.world.nation_get_factory_goods_output(target_nation, cmod.type);
 		state.world.nation_set_factory_goods_output(target_nation, cmod.type, cur_output - cmod.amount);
@@ -682,10 +700,7 @@ void apply_invention(sys::state& state, dcon::nation_id target_nation, dcon::inv
 		auto& cur_output = state.world.nation_get_factory_goods_output(target_nation, cmod.type);
 		state.world.nation_set_factory_goods_output(target_nation, cmod.type, cur_output + cmod.amount);
 	}
-	for(auto cmod : inv_id.get_factory_goods_throughput()) {
-		auto& cur_output = state.world.nation_get_factory_goods_throughput(target_nation, cmod.type);
-		state.world.nation_set_factory_goods_throughput(target_nation, cmod.type, cur_output + cmod.amount);
-	}
+	adjust_factory_throughput(state, target_nation, inv_id, 1.f);
 	for(auto cmod : inv_id.get_rebel_org()) {
 		if(cmod.type) {
 			auto& cur_rebel_mod = state.world.nation_get_rebel_org_modifier(target_nation, cmod.type);
@@ -806,10 +821,7 @@ void remove_invention(sys::state& state, dcon::nation_id target_nation,
 		auto& cur_output = state.world.nation_get_factory_goods_output(target_nation, cmod.type);
 		state.world.nation_set_factory_goods_output(target_nation, cmod.type, cur_output - cmod.amount);
 	}
-	for(auto cmod : inv_id.get_factory_goods_throughput()) {
-		auto& cur_output = state.world.nation_get_factory_goods_throughput(target_nation, cmod.type);
-		state.world.nation_set_factory_goods_throughput(target_nation, cmod.type, cur_output - cmod.amount);
-	}
+	adjust_factory_throughput(state, target_nation, inv_id, -1.f);
 	for(auto cmod : inv_id.get_rebel_org()) {
 		if(cmod.type) {
 			auto& cur_rebel_mod = state.world.nation_get_rebel_org_modifier(target_nation, cmod.type);

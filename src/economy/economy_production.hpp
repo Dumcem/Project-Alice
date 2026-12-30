@@ -105,6 +105,8 @@ void update_employment(sys::state& state, bool ignore_reality, float presim_empl
 void update_rgo_profit(sys::state& state);
 
 void update_artisan_production(sys::state& state);
+float factory_investment_efficiency(sys::state& state, dcon::nation_id nation,
+		dcon::commodity_id output_type, float old);
 void update_production_consumption(sys::state& state);
 
 float factory_input_multiplier(sys::state const& state, dcon::factory_id fac, dcon::nation_id n, dcon::province_id p, dcon::state_instance_id s);

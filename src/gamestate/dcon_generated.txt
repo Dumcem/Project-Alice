@@ -3854,6 +3854,11 @@ object {
 		tag{ scenario }
 	}
 	property{
+		name{ factory_goods_throughput }
+		type{vector_pool{2500}{sys::commodity_modifier}}
+		tag{ scenario }
+	}
+	property{
 		name{ factory_goods_output }
 		type{vector_pool{2500}{sys::commodity_modifier}}
 		tag{ scenario }

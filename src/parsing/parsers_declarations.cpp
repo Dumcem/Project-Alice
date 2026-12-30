@@ -1925,16 +1925,25 @@ void inv_fac_goods_output::any_value(std::string_view label, association_type, f
 	}
 }
 
-void inv_fac_goods_throughput::any_value(std::string_view label, association_type, float value, error_handler& err, int32_t line,
-		invention_context& context) {
-	if(auto it = context.outer_context.map_of_commodity_names.find(std::string(label));
-			it != context.outer_context.map_of_commodity_names.end()) {
-		context.outer_context.state.world.invention_get_factory_goods_throughput(context.id)
-				.push_back(sys::commodity_modifier{value, it->second});
-	} else {
-		err.accumulated_errors +=
-				"Invalid commodity " + std::string(label) + " (" + err.file_name + " line " + std::to_string(line) + ")\n";
+template<class Context>
+static void read_factory_throughput(std::string_view label, float value, error_handler& err, int32_t line, Context& context) {
+	auto& outer = context.outer_context;
+	auto it = outer.map_of_commodity_names.find(std::string(label));
+	if(it == outer.map_of_commodity_names.end()) {
+		err.accumulated_errors += "Invalid commodity " + std::string(label) + " (" + err.file_name + " line " + std::to_string(line) + ")\n";
+		return;
 	}
+	dcon::fatten(outer.state.world, context.id).get_factory_goods_throughput().push_back(sys::commodity_modifier{value, it->second});
+}
+
+void fac_goods_throughput::any_value(std::string_view label, association_type, float value, error_handler& err, int32_t line,
+		tech_context& context) {
+	read_factory_throughput(label, value, err, line, context);
+}
+
+void fac_goods_throughput::any_value(std::string_view label, association_type, float value, error_handler& err, int32_t line,
+		invention_context& context) {
+	read_factory_throughput(label, value, err, line, context);
 }
 
 void inv_rebel_org_gain::faction(association_type, std::string_view v, error_handler& err, int32_t line,

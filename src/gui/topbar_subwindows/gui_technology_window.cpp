@@ -494,6 +494,7 @@ void technology_description(sys::state& state, text::layout_base& contents, dcon
 			text::close_layout_box(contents, box);
 		}
 	};
+	commodity_mod_description(tech_fat_id.get_factory_goods_throughput(), "tech_throughput", "tech_throughput");
 	commodity_mod_description(tech_fat_id.get_factory_goods_output(), "tech_output", "tech_output");
 	commodity_mod_description(tech_fat_id.get_rgo_goods_output(), "tech_mine_output", "tech_farm_output");
 	commodity_mod_description(tech_fat_id.get_rgo_size(), "tech_mine_size", "tech_farm_size");

@@ -2310,6 +2310,12 @@ struct tech_rgo_goods_output {
 	void finish(tech_context&) { }
 	void any_value(std::string_view label, association_type, float value, error_handler& err, int32_t line, tech_context& context);
 };
+struct fac_goods_throughput {
+	void finish(tech_context&) { }
+	void finish(invention_context&) { }
+	void any_value(std::string_view, association_type, float, error_handler&, int32_t, tech_context&);
+	void any_value(std::string_view, association_type, float, error_handler&, int32_t, invention_context&);
+};
 struct tech_fac_goods_output {
 	void finish(tech_context&) { }
 	void any_value(std::string_view label, association_type, float value, error_handler& err, int32_t line, tech_context& context);
@@ -2339,6 +2345,7 @@ struct technology_contents : public modifier_base {
 	tech_rgo_goods_output rgo_goods_output;
 	tech_rgo_size rgo_size;
 	tech_fac_goods_output factory_goods_output;
+	fac_goods_throughput factory_goods_throughput;
 };
 
 dcon::value_modifier_key make_ai_chance(token_generator& gen, error_handler& err, tech_context& context);
@@ -2356,11 +2363,6 @@ struct inv_fac_goods_output {
 	void any_value(std::string_view label, association_type, float value, error_handler& err, int32_t line,
 			invention_context& context);
 };
-struct inv_fac_goods_throughput {
-	void finish(invention_context&) { }
-	void any_value(std::string_view label, association_type, float value, error_handler& err, int32_t line,
-			invention_context& context);
-};
 struct inv_rebel_org_gain {
 	void finish(invention_context&) { }
 	dcon::rebel_type_id faction_;
@@ -2374,7 +2376,7 @@ struct inv_effect : public modifier_base {
 	void activate_unit(association_type, std::string_view value, error_handler& err, int32_t line, invention_context& context);
 	void activate_building(association_type, std::string_view value, error_handler& err, int32_t line, invention_context& context);
 	inv_rgo_goods_output rgo_goods_output;
-	inv_fac_goods_throughput factory_goods_throughput;
+	fac_goods_throughput factory_goods_throughput;
 	inv_fac_goods_output factory_goods_output;
 	tech_rgo_size rgo_size;
 
