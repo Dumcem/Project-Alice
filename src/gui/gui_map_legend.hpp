@@ -4,6 +4,7 @@
 #include "gui_element_types.hpp"
 #include "gui_graphics.hpp"
 #include "text.hpp"
+#include "province.hpp"
 
 namespace ui {
 
@@ -200,12 +201,28 @@ public:
 	}
 };
 
+class railroad_ceiling_label : public simple_text_element_base {
+public:
+	static std::string label(sys::state& state) {
+		text::substitution_map m;
+		auto ceiling = province::building_ceiling(state, economy::province_building_type::railroad);
+		text::add_to_substitution_map(m, text::variable_type::val, int64_t(ceiling));
+		return text::resolve_string_substitution(state, "aml_rr_s2", m);
+	}
+
+	void on_update(sys::state& state) noexcept override {
+		set_text(state, label(state));
+	}
+};
+
 class map_legend_rr : public window_element_base {
 public:
 	std::unique_ptr<element_base> make_child(sys::state& state, std::string_view name, dcon::gui_def_id id) noexcept override {
 		if(name == "s1_ico") { // Level 0
 			return make_element_by_type<tinted_image_element_base>(state, id, sys::pack_color(41, 5, 245));
-		} else if(name == "s2_ico") { // Level 5
+		} else if(name == "s2_label") {
+			return make_element_by_type<railroad_ceiling_label>(state, id);
+		} else if(name == "s2_ico") { // Physical ceiling
 			return make_element_by_type<tinted_image_element_base>(state, id, sys::pack_color(14, 240, 44));
 		} else if(name == "s3_ico") { // Upgrading
 			return make_element_by_type<tinted_image_element_base>(state, id, sys::pack_color(222, 7, 46));

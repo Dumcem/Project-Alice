@@ -11,6 +11,7 @@
 #include "construction.hpp"
 #include "nations.hpp"
 #include "province.hpp"
+#include "gui_map_legend.hpp"
 
 namespace building_tests {
 struct sites : fixture {
@@ -494,3 +495,28 @@ TEST_CASE("State eligibility cost for empty regions", "[.building_cost]") {
 	}
 }
 } // namespace building_tests
+
+TEST_CASE("The railroad gradient labels its physical ceiling in every packaged locale", "[rail_legend]") {
+	building_tests::sites site(1);
+	auto& state = *site.state;
+	add_root(state.common_fs, NATIVE_M(PROJECT_ROOT));
+	auto rail = uint8_t(economy::province_building_type::railroad);
+	auto& def = state.economy_definitions.building_definitions[rail];
+	state.world.nation_set_max_building_level(site.owner, rail, 9);
+	for(auto locale : { "en-US", "es-ES", "de-DE", "fr-FR", "it-IT", "hu-HU", "ko-SK", "zh-CN", "ar-AR", "pl-PL", "ru-RU", "nl-NL" }) {
+		CAPTURE(locale);
+		state.reset_locale_pool();
+		state.load_locale_strings(locale);
+		REQUIRE(state.key_is_localized("aml_rr_s2"));
+		for(int cap : {6, 10, 12, 0, 6}) {
+			def.defined = true;
+			def.max_level = cap;
+			auto label = ui::railroad_ceiling_label::label(state);
+			CAPTURE(cap, label);
+			CHECK(label.find(std::to_string(cap ? cap : 255)) != std::string::npos);
+			CHECK(label.find('$') == std::string::npos);
+		}
+		def.defined = false;
+		CHECK(ui::railroad_ceiling_label::label(state).find("255") != std::string::npos);
+	}
+}

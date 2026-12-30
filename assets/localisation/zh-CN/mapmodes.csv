@@ -145,7 +145,7 @@ aml_dip_s7;核心
 aml_dip_s8;非核心
 aml_dip_s9;文化母国核心
 aml_rr_s1;0 级
-aml_rr_s2;6 级
+aml_rr_s2;$VAL$ 级
 aml_rr_s3;正在升级
 aml_rr_s4;最高等级
 aml_rr_s5;封锁

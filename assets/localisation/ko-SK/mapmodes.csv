@@ -145,7 +145,7 @@ aml_dip_s7;핵심
 aml_dip_s8;비핵심
 aml_dip_s9;문화적 모국의 핵심
 aml_rr_s1;0단계
-aml_rr_s2;6단계
+aml_rr_s2;$VAL$단계
 aml_rr_s3;업그레이드 중
 aml_rr_s4;최고 단계
 aml_rr_s5;봉쇄
