@@ -68,19 +68,24 @@ runtime package or scenario qualification.
 
 ## Adopted runtime and qualified package
 
-The checkpoint adopted on 26 December 2026 is
-`7a0d90237f50364a20c6f80ee5c1b37693e16614`, tagged `tgc-checkpoint-2026-12-26`.
-The tag targets the compiled commit, including the 07.07 tests. Later
-documentation commits on tgc do not identify the binary. The local
-Alice-TGC-releases archive holds the unchanged
-`2026-12-26-7a0d9023-win64-sse-runtime` package. See [07.08](#economic-and-infrastructure-qualification-0708)
-for the manifest and coverage. BUILD.json records the checkpoint in use
-at build time in its adopted field. Its commit and tree identify this build.
+The development checkpoint adopted on 30 December 2026 is
+`c11e519f0971bffe7a4127284923e575884fc7e7`, tagged `tgc-checkpoint-2026-12-30`.
+The annotated tag identifies the compiled commit. Later documentation on
+tgc does not change the qualified tree. The local Alice-TGC-releases archive
+holds `2026-12-30-c11e519f-win64-sse-runtime`.
+SHA-256 of SHA256SUMS.txt is `45141b1c2efcc787e6cc79daaa3e943c1b7001fe6109826ed41cf94b4443fdba`.
+BUILD.json records the build-time adoption context (7a0d9023). Its commit
+and tree identify the binary. See [07.15b](#0715b-integrated-qualification).
 
-Generate scenario 197 from a verified deployment and start new campaigns
-with save 48. Earlier saves lack land history. Never infer it from current
-density. Keep the matching engine, mod, scenario and saves together for
-rollback. Adoption does not change the operational f126b642 installation.
+Generate new scenarios in format 198 from verified deployments. Start
+new campaigns. Save 48 does not guarantee compatibility with earlier
+scenarios. The operational installation remains f126b642.
+
+### Historical 07.09 checkpoint
+
+Keep `tgc-checkpoint-2026-12-26` at `7a0d90237f50364a20c6f80ee5c1b37693e16614`
+and `2026-12-26-7a0d9023-win64-sse-runtime` with the matching mod,
+197 scenarios and saves for rollback. See [07.08](#economic-and-infrastructure-qualification-0708).
 
 ### Historical 02.12 checkpoint
 
@@ -1176,9 +1181,9 @@ Use the 07.06 order cost and budget rule. Scale feasible orders by min(1, F / to
 
 MSVC SSE Debug and Release each passed [economic_roles], [farm_growth], [mine_growth] (10 cases, 354 assertions) and the five 07.06 building filters (20 cases, 791 assertions). These include section reloads and synthetic changes of owner. See the 07.08 qualification below for the consolidated build. Track roles, land and jobs through modifier refresh and territorial changes. Separate income, input and investment effects from density and order accounting. Reassess after upstream changes to parsing, investment or serialization.
 
-### Factory throughput explanation (A7, local candidate only)
+### Factory throughput explanation (A7, qualified in 07.15b)
 
-The adopted 7a0d9023 and tgc at b886c31f use /1000 for the scale in
+The previous 7a0d9023 and tgc at b886c31f use /1000 for the scale in
 factory_operation::explain_throughput_multiplier but /100 in production.
 The local candidate shares a constexpr divisor of 100.f, preserving the
 production expression and order. Ten levels now display 1.10 instead of
@@ -1197,18 +1202,19 @@ discrepancy. A standalone upstream correction is worthwhile after rechecking
 callers and test dependencies. Reconcile on equivalent upstream coverage or
 changes to throughput, GDP consumers or the scale formula. No adoption.
 
-### 07.15a local candidate, not adopted
+### 07.15a technical changes
 
-Keep 7a0d9023 as the supported checkpoint. Candidate c11e519f includes the three A7 commits above and two independent fixes. No change to general production, AI weights, movement or construction rules.
+The 07.15c checkpoint c11e519f includes the three A7 commits above and two independent fixes. No change to general production, AI weights, movement or construction rules.
 
 * e4c33eb2 binds only the railroad legend s2_label to building_ceiling, the same denominator as the infrastructure map. Use the actual definition on every update. The blue and green gradient endpoints are 0 and M. Construction restrictions may override the gradient. Neither the national allowance nor a maximum observed on the map is suitable. Check all 12 packaged locales with [rail_legend], M6/10/12, missing and omitted definitions (255), N9. Recheck clipping and directionality in the packaged UI.
-* c11e519f handles factory_goods_throughput explicitly in technology_contents. The adopted parser tries a unit group, rejects the commodity key and then the unknown unit type. There is no modified_units insertion for the affected TGC groups. A same-named unit in another mod would formerly have intercepted this group. Victoria II 3.04 stores the technology modifier per commodity and uses it in production. See the TGC runtime matrix 07.15a for paired saves. Delayed invention discovery or a generic output bonus would change the contract.
+* c11e519f handles factory_goods_throughput explicitly in technology_contents. The 7a0d9023 parser tries a unit group, rejects the commodity key and then the unknown unit type. There is no modified_units insertion for the affected TGC groups. A same-named unit in another mod would formerly have intercepted this group. Victoria II 3.04 stores the technology modifier per commodity and uses it in production. See the TGC runtime matrix 07.15a for paired saves. Delayed invention discovery or a generic output bonus would change the contract.
 * Both research paths resolve commodities through the same parser helper. The scenario holds a separate technology vector of commodity modifiers. Active flags in save 48 drive reconstruction after clearing the derived national totals. Require scenario 198, regenerate scenarios, and start new games for qualification. No guarantee that old saves belong to the new scenario. Preserve the existing scale of newly built factories and the investment efficiency formula. The goods component changes those two factors, not the current local flow directly. The investment calculation is extracted without changing operation order. Technology descriptions use the existing localized throughput entry.
 * Q0711 MSVC x64 SSE Debug and Release each passed 39 cases and 1600 assertions across [goods_throughput], [rail_legend], [factory_throughput], [research_supply], [research_cost], [factory_presence], [mine_growth], [farm_growth], [economic_roles] and [building_state]. Includes paid research, repeated scripted grant, invention stacking, removal, section round trip, two rebuilds, control commodities and real factory creation. Generated DCon, parser, FiF and Lua headers matched across configurations. No change to the Lua surface for commodity modifier vectors. Reuse only with matching source and generated files. The Release Alice.exe SHA-256 is 04946605201dd23d50d066a9c437b44daa0086b769cf8719cf47633392aaeac6. This is not a qualified package.
 * At [upstream cd99f65a](https://github.com/schombert/Project-Alice/tree/cd99f65a44390aaae85e70a096a6ac429f598d9d) the scale discrepancy, fixed English Level 6 and invention-only parser group remain. Targeted issue, PR and commit searches found no equivalent fix. Reassess at integration. A7 is separable. The legend is a good general candidate after matching upstream ceiling semantics. Consider the throughput change separately after integrated testing and agreement on the scenario version and binding generation. Both features can benefit other mods. Neither requires adopting TGC economic data.
-### 07.15b integrated qualification, pending adoption decision
 
-Code c11e519f0971bffe7a4127284923e575884fc7e7, tree 1cc29f11c3d883b711a2de2a2075c79874ef48c0. bdc02da2 changed only this document. The adopted checkpoint remains 7a0d9023. No operational installation. The separate 2026-12-30-c11e519f-win64-sse-runtime package has 719 files, 141 unchanged Lua modules and SHA256SUMS.txt digest 45141b1c2efcc787e6cc79daaa3e943c1b7001fe6109826ed41cf94b4443fdba. Reconfigure the launcher when the asset inventory changes. A cached glob omitted six new mapmodes.csv files. The dry run after reconfiguration showed only those six copies. Check all tracked assets and generated Lua before packaging.
+### 07.15b integrated qualification
+
+Code c11e519f0971bffe7a4127284923e575884fc7e7, tree 1cc29f11c3d883b711a2de2a2075c79874ef48c0. bdc02da2 changed only this document. Qualified before adoption in 07.15c. No operational installation. The separate 2026-12-30-c11e519f-win64-sse-runtime package has 719 files, 141 unchanged Lua modules and SHA256SUMS.txt digest 45141b1c2efcc787e6cc79daaa3e943c1b7001fe6109826ed41cf94b4443fdba. Reconfigure the launcher when the asset inventory changes. A cached glob omitted six new mapmodes.csv files. The dry run after reconfiguration showed only those six copies. Check all tracked assets and generated Lua before packaging.
 
 Q0711 MSVC x64 SSE Debug and Release each passed 121 of 121 selected Catch cases with 10,685 assertions and 120 CTest cases. The hidden building benchmark runs in Catch. Of 190 registered cases, the qualification set extends 07.08 by five cases across the three new tags. TGC a4b05db1e generated and loaded fresh 198 scenarios for both profiles. The four Timeline errors disappeared without changing the 320 warnings. Actual technologies 262 and 274 add 0.05 and 0.10 to commodities 21 and 19. Inventions raise the totals to 0.08 and 0.20. Cement stays unchanged. Two save 48 cycles per profile preserved active sources, reconstructed bonuses and land. The auxiliary university check now expects 853 Timeline inventions based on the updated inventory. It reuses the exact exported scenario after the initial obsolete count of 856 stopped the probe before any orders.
 
